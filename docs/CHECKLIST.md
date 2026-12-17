@@ -80,10 +80,11 @@ The ground everything else stands on: accounts, brand, screens, code, sign-in, a
 - [x] Sign-in built on our own server and database (Better Auth); Google tokens encrypted at rest
 - [ ] Google sign-in switched on: waiting for you to create the Google Cloud client (guide: `docs/setup/google-cloud.md`)
 - [x] Web: sign-in page; Today shows your name when signed in
-- [ ] Phone: sign in with Google (next step)
+- [x] Phone: sign in with Google built (opens the browser, returns to the app; session kept in the phone's secure storage); to test once Google sign-in is switched on
 - [x] Live sync on the web: each device catches up, then listens; changes reach other devices within about 2 seconds
 - [x] Approvals sync: handle a "Needs you" card on one device and it disappears on the others
-- [ ] Phone joins live sync (next step)
+- [x] Phone joins sync: registers itself, catches up, then checks every 2 seconds while open; approvals handled on the phone disappear everywhere
+- [x] Phone You tab: profile, devices with quiet switch and remote sign-out, sign out, delete account
 - [x] Devices list on the You page: this device marked; make a device quiet; sign out a lost device remotely
 - [ ] Notifications reach every signed-in device (phone push through Expo, free; web push)
 - [x] Download my data (JSON) and delete my account

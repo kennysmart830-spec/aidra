@@ -1,8 +1,10 @@
 import { demo, localHour } from "@aidra/core";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { AccessibilityInfo, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { CheckIcon, PhoneIcon, PlayIcon } from "../../components/Icons";
+import { authClient } from "../../lib/auth";
+import { useSync } from "../../lib/sync";
 import { colors, font, minTouchTarget, radii } from "../../theme";
 
 const { demoNeedsYou, demoTimeline, demoUser } = demo;
@@ -24,12 +26,25 @@ function longDate(now: Date): string {
 }
 
 export default function TodayScreen() {
-  const [needs, setNeeds] = useState(demoNeedsYou);
+  const { data: session } = authClient.useSession();
+  const { status, events, send } = useSync();
+  const [handledHere, setHandledHere] = useState<string[]>([]);
   const now = new Date();
+  const firstName = session?.user.name?.split(" ")[0] || demoUser.name;
+
+  // A card handled on any of the user's devices disappears here too.
+  const handledElsewhere = useMemo(
+    () => new Set(events.filter((e) => e.entity === "needs_you" && e.op === "delete").map((e) => e.entityId)),
+    [events],
+  );
+  const needs = demoNeedsYou.filter((n) => !handledHere.includes(n.id) && !handledElsewhere.has(n.id));
 
   const resolve = (id: string, title: string, approved: boolean) => {
-    setNeeds((current) => current.filter((n) => n.id !== id));
+    setHandledHere((current) => [...current, id]);
     AccessibilityInfo.announceForAccessibility(approved ? `Done: ${title}` : `Saved for later: ${title}`);
+    if (status !== "off") {
+      void send({ entity: "needs_you", entityId: id, op: "delete", data: { outcome: approved ? "approved" : "later" } });
+    }
   };
 
   return (
@@ -41,7 +56,7 @@ export default function TodayScreen() {
           <View style={styles.headerText}>
             <Text style={styles.date}>{longDate(now)}</Text>
             <Text accessibilityRole="header" style={styles.greeting}>
-              {greeting(now)}, {demoUser.name}
+              {greeting(now)}, {firstName}
             </Text>
             <Text style={styles.summary}>
               {demoTimeline.length} on today ·{" "}
