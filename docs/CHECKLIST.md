@@ -67,11 +67,11 @@ The ground everything else stands on: accounts, brand, screens, code, sign-in, a
 - [x] Web app: Today page built from the canvas design (sample data, clearly labelled)
 - [x] Phone app: Today, Talk to Aidra, tab bar with the centre mic (sample data)
 - [ ] Automatic checks on every push: type errors, tests, builds (added; confirm the first run passes on GitHub)
-- [ ] Web app deploys to Vercel on every push, with a preview link for each change
+- [x] Web app deploys to Vercel on every push (free plan): https://aidra-one.vercel.app
 - [ ] Phone app builds for iPhone (TestFlight) and Android (internal testing) — needs the Apple ($99) and Google ($25) accounts; until then, test on your own phone with the free Expo Go app
 - [x] Database schema and first migration: users, devices, connected accounts, sync events, tasks, reminders, approvals, activity log, memory, writing style, AI usage
-- [ ] Neon database created and the first migration applied (free plan)
-- [ ] Stored sign-in tokens encrypted
+- [x] Neon database "aidra" created (free plan, US East) and the first migration applied: all 11 tables live
+- [ ] Stored sign-in tokens encrypted (built with sign-in, 0.5)
 
 **Done when:** a change pushed from your phone or laptop appears on the web preview within minutes, and the phone app installs on both platforms.
 

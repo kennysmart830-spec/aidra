@@ -8,6 +8,7 @@ An AI executive assistant for your phone and desktop. You tell Aidra what your d
 
 | What | Where |
 | --- | --- |
+| Live web app | https://aidra-one.vercel.app |
 | Full product plan (live, editable) | [Virtual executive assistant app: product plan](https://claude.ai/artifact/BAFgfCzG9YfKgZAsNHwZZV) |
 | Design canvas (live screens) | [Aidra app design](https://claude.ai/artifact/AeeBcT2CqRabGe9z77yChn) |
 | Plan summary | [docs/PLAN.md](docs/PLAN.md) |
