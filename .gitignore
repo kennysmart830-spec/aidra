@@ -12,3 +12,4 @@ coverage
 web-build
 ios
 android
+dist-web

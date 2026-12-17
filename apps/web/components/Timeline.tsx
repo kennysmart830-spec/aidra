@@ -1,5 +1,7 @@
-import type { TimelineItem } from "@/lib/demo";
+import type { demo } from "@aidra/core";
 import styles from "./Timeline.module.css";
+
+type TimelineItem = demo.TimelineItem;
 
 export function Timeline({ items }: { items: TimelineItem[] }) {
   return (

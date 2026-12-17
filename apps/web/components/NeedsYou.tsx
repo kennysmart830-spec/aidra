@@ -1,8 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import type { NeedsYouItem } from "@/lib/demo";
+import type { demo } from "@aidra/core";
 import styles from "./NeedsYou.module.css";
+
+type NeedsYouItem = demo.NeedsYouItem;
 
 export function NeedsYou({ initialItems }: { initialItems: NeedsYouItem[] }) {
   const [items, setItems] = useState(initialItems);

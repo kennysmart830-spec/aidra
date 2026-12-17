@@ -2,7 +2,7 @@
  * Demo data shown until the user connects Google Calendar and Gmail
  * (Phase 1). Everything here is sample content, clearly marked in the UI.
  */
-import type { ActionKind } from "@aidra/core";
+import type { ActionKind } from "./autonomy";
 
 export interface NeedsYouItem {
   id: string;

@@ -2,7 +2,7 @@
 
 An AI executive assistant for your phone and desktop. You tell Aidra what your day needs, by voice or text. It runs your calendar, inbox, calls, messages, reminders, money and travel the way a top human executive assistant would, and asks before anything important.
 
-**Status:** planning complete; Phase 0 (foundations) is next.
+**Status:** Phase 0 (foundations) in progress. The web and phone apps run with sample data; Aidra's AI brain connects once the Anthropic API is funded.
 
 ## Where things are
 
@@ -15,6 +15,15 @@ An AI executive assistant for your phone and desktop. You tell Aidra what your d
 | Design direction and tokens | [design/README.md](design/README.md) |
 | Screen source files | [design/](design/) |
 | Guide for Claude sessions | [CLAUDE.md](CLAUDE.md) |
+
+## Run it
+
+```bash
+pnpm install
+pnpm dev:web      # desktop web app on http://localhost:3000
+pnpm dev:mobile   # phone app; scan the QR code with the free Expo Go app
+pnpm check        # type checks, tests and build
+```
 
 ## Platforms
 

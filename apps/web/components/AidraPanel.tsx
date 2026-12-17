@@ -1,8 +1,10 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import type { ChatMessage } from "@/lib/demo";
+import type { demo } from "@aidra/core";
 import styles from "./AidraPanel.module.css";
+
+type ChatMessage = demo.ChatMessage;
 
 const DEMO_REPLY =
   "I\u2019m in demo mode for now. Once my AI brain is connected, I\u2019ll plan this for you and show you the steps before I act.";

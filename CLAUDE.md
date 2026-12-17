@@ -20,9 +20,27 @@
 
 - Web: Next.js on Vercel. Phone: Expo (React Native). One repo, shared TypeScript code.
 - Database: Neon Postgres. Scheduled jobs: a job queue (Inngest or Trigger.dev).
-- AI: Claude API with tool use. Route by task: the top model plans and writes; the fast, cheap model sorts email and does routine checks. Track AI cost per user (target under about $8/month for a typical user).
+- AI: Claude API with tool use. Model per job lives in `packages/core/src/models.ts`: Claude Sonnet 5.5 for conversation, planning and drafts; Claude Haiku 5.5 for triage, summaries and extraction (owner's decision, to fit the subscription price). Track AI cost per user in `ai_usage`. No visible usage limits for users.
 - Integrations: Google Calendar and Gmail first; Microsoft Graph (Outlook) in Phase 2.
 - Secrets only in environment settings, never in code. Encrypt stored OAuth tokens.
+
+## Added requirements
+
+- Every signed-in device stays in sync (see `packages/core/src/sync.ts`); notifications reach every device; handling on one clears it everywhere.
+- Aidra writes like the owner (style profile, learns from edits) and can speak in the owner's own voice, only to the owner.
+- Catch-up for mail and calls that arrived while asleep or away; call-back reminders 5 minutes before.
+
+## Money
+
+The owner has no funding yet. Build only what free plans allow. Anything that costs money (Apple/Google developer accounts, Anthropic API usage, voice and phone providers, security reviews) waits until the owner says funding has arrived. Until the API is connected, Aidra runs in clearly labelled demo mode.
+
+## Layout and commands
+
+- `packages/core`: shared rules and design tokens (tests: `pnpm test`).
+- `packages/db`: Drizzle schema and migrations (`pnpm --filter @aidra/db db:generate`).
+- `apps/web`: Next.js desktop app (`pnpm dev:web`).
+- `apps/mobile`: Expo phone app with Expo Router (`pnpm dev:mobile`). Install Expo packages with `npx expo install`; set `EXPO_OFFLINE=1` where api.expo.dev is unreachable.
+- Before every push: `pnpm typecheck && pnpm test && pnpm --filter @aidra/web build`.
 
 ## Design
 

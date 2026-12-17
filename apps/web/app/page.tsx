@@ -2,9 +2,11 @@ import { AidraPanel } from "@/components/AidraPanel";
 import { NeedsYou } from "@/components/NeedsYou";
 import { Sidebar } from "@/components/Sidebar";
 import { Timeline } from "@/components/Timeline";
-import { demoChat, demoNeedsYou, demoTimeline, demoUser } from "@/lib/demo";
+import { demo } from "@aidra/core";
 import { greetingFor, longDate } from "@/lib/greeting";
 import styles from "./today.module.css";
+
+const { demoChat, demoNeedsYou, demoTimeline, demoUser } = demo;
 
 // The greeting and date depend on the current time.
 export const dynamic = "force-dynamic";

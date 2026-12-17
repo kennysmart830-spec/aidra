@@ -2,6 +2,8 @@
 
 We work through one part at a time, in order, and tick each item only when it works on web and phone. Each part ends with a "Done when" test; we don't start the next part until it passes.
 
+**Needs money:** items marked with a price, plus the Anthropic API (pay as you use; Aidra runs in demo mode until it is connected), voice and phone-number providers, and the security reviews. Everything else is built now on free plans.
+
 This file mirrors the "Build checklist" tab of the [live plan](https://claude.ai/artifact/BAFgfCzG9YfKgZAsNHwZZV). Keep both up to date.
 
 ## Planning
@@ -60,11 +62,15 @@ The ground everything else stands on: accounts, brand, screens, code, sign-in, a
 
 ### 0.4 Code foundation
 
-- [ ] One repository holding the web app (Next.js), the phone app (Expo) and shared code
-- [ ] Automatic checks on every push: formatting, type errors, tests
+- [x] One repository holding the web app (Next.js), the phone app (Expo) and shared code
+- [x] Shared rules in `@aidra/core`: autonomy levels, model routing and cost, device sync, catch-up (14 tests)
+- [x] Web app: Today page built from the canvas design (sample data, clearly labelled)
+- [x] Phone app: Today, Talk to Aidra, tab bar with the centre mic (sample data)
+- [ ] Automatic checks on every push: type errors, tests, builds (added; confirm the first run passes on GitHub)
 - [ ] Web app deploys to Vercel on every push, with a preview link for each change
-- [ ] Phone app builds for iPhone (TestFlight) and Android (internal testing)
-- [ ] Neon database with the first tables: users, connected accounts, tasks, reminders, actions, memory
+- [ ] Phone app builds for iPhone (TestFlight) and Android (internal testing) — needs the Apple ($99) and Google ($25) accounts; until then, test on your own phone with the free Expo Go app
+- [x] Database schema and first migration: users, devices, connected accounts, sync events, tasks, reminders, approvals, activity log, memory, writing style, AI usage
+- [ ] Neon database created and the first migration applied (free plan)
 - [ ] Stored sign-in tokens encrypted
 
 **Done when:** a change pushed from your phone or laptop appears on the web preview within minutes, and the phone app installs on both platforms.
@@ -72,7 +78,9 @@ The ground everything else stands on: accounts, brand, screens, code, sign-in, a
 ### 0.5 Sign-in and account
 
 - [ ] Sign in with Google, Microsoft or email, on web, iPhone and Android
-- [ ] One account syncs across every device
+- [ ] One account syncs across every device: a change on one shows on all others within about 2 seconds
+- [ ] Devices list on the You page; sign out a lost device remotely; mark a device quiet
+- [ ] Notifications reach every signed-in device; handling one clears it everywhere
 - [ ] Account page: name, time zone, delete account, download my data
 
 **Done when:** you sign in on your laptop and phone, and both show the same account.
@@ -83,6 +91,7 @@ The ground everything else stands on: accounts, brand, screens, code, sign-in, a
 - [ ] Speak to Aidra, with a live transcript
 - [ ] Aidra answers out loud in the chosen voice
 - [ ] Plan card: Aidra lists the steps before acting
+- [ ] A conversation started on one device continues on the others
 - [ ] Voice recognition so Aidra answers only your voice (PIN or face ID stays the real lock)
 
 **Done when:** you can ask Aidra something by voice and by text, on web and phone, and get a clear spoken answer.
@@ -107,8 +116,11 @@ The first version people use every day: calendar, inbox, reminders, calls and a 
 - [ ] Connect Gmail
 - [ ] Sort mail into Act now, Reply, Waiting on, Read later
 - [ ] Short summaries of long threads
-- [ ] Learn your writing style from your sent mail
+- [ ] Learn your writing style from your sent mail: greetings, sign-offs, favourite phrases, formality per person
+- [ ] Learn from every edit you make to a draft
+- [ ] "How I write as you" page you can read and correct
 - [ ] Drafted replies; send now or schedule
+- [ ] Catch-up: "This arrived last night while you were asleep. Reply, schedule a reply, or ignore?"
 - [ ] Chase people who haven't replied
 
 **Done when:** most drafts need only small edits before you send them.
@@ -127,6 +139,7 @@ The first version people use every day: calendar, inbox, reminders, calls and a 
 - [ ] Call reminder notification; one tap opens the dialer with the number ready
 - [ ] Context card on the call: last emails, notes, agenda
 - [ ] Android option: dial straight away after the tap
+- [ ] Call back later: pick a time; reminder 5 minutes before; one tap to call
 
 **Done when:** a scheduled call reaches your dialer in one tap on both phones.
 
@@ -209,6 +222,15 @@ Aidra starts messaging people for you, works with Outlook, and helps with money.
 - [ ] Transfer reminders that open your bank's app
 
 **Done when:** Aidra correctly warns you before a plan would leave you short.
+
+### 2.5 Missed calls and your own voice
+
+- [ ] Personal Aidra phone number; unanswered calls forward to it
+- [ ] Aidra takes the message, transcribes it and asks: "Call back now or later?"
+- [ ] Your own voice: record about 2 minutes with consent checks; Aidra speaks to you in your voice
+- [ ] Your cloned voice speaks only to you, never to other people
+
+**Done when:** a call you miss at night is waiting in your morning brief with one-tap call-back.
 
 ### 2.4 Money safety
 
