@@ -1,0 +1,68 @@
+/* Calm executive tokens. Keep in step with packages/core/src/tokens.ts. */
+:root {
+  --paper: #f6f4ef;
+  --card: #ffffff;
+  --border: #e3ded3;
+  --divider: #efebe3;
+  --border-strong: #cfc8ba;
+  --ink: #15171c;
+  --ink-secondary: #3d4148;
+  --ink-body: #2a2d33;
+  --ink-muted: #5b5f66;
+  --evergreen: #1e5b4a;
+  --evergreen-pressed: #15433a;
+  --evergreen-tint: #e9f0ec;
+  --brass: #b8904a;
+  --needs-bg: #fbefd9;
+  --needs-border: #ebd3a8;
+  --needs-button-border: #d8bf8f;
+  --needs-text: #8a5a00;
+  --radius-card: 16px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-ui), system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+a {
+  color: var(--evergreen);
+}
+
+a:hover {
+  color: var(--evergreen-pressed);
+}
+
+button {
+  font: inherit;
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 3px solid var(--evergreen);
+  outline-offset: 2px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
