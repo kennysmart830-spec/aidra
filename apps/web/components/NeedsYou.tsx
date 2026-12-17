@@ -1,18 +1,38 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import type { demo } from "@aidra/core";
+import { useSync } from "./SyncProvider";
 import styles from "./NeedsYou.module.css";
 
 type NeedsYouItem = demo.NeedsYouItem;
 
+/**
+ * Approval cards. When signed in, handling a card is recorded as a sync
+ * change, so the card disappears on every other device too.
+ */
 export function NeedsYou({ initialItems }: { initialItems: NeedsYouItem[] }) {
-  const [items, setItems] = useState(initialItems);
+  const { status, events, send } = useSync();
+  const [handledHere, setHandledHere] = useState<string[]>([]);
   const [announcement, setAnnouncement] = useState("");
 
+  const handledElsewhere = useMemo(
+    () => new Set(events.filter((e) => e.entity === "needs_you" && e.op === "delete").map((e) => e.entityId)),
+    [events],
+  );
+  const items = initialItems.filter((i) => !handledHere.includes(i.id) && !handledElsewhere.has(i.id));
+
   function resolve(item: NeedsYouItem, approved: boolean) {
-    setItems((current) => current.filter((i) => i.id !== item.id));
+    setHandledHere((current) => [...current, item.id]);
     setAnnouncement(approved ? `Done: ${item.title}` : `Saved for later: ${item.title}`);
+    if (status !== "off") {
+      void send({
+        entity: "needs_you",
+        entityId: item.id,
+        op: "delete",
+        data: { outcome: approved ? "approved" : "later" },
+      });
+    }
   }
 
   return (

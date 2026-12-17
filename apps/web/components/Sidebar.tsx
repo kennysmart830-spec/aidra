@@ -7,10 +7,18 @@ const SECTIONS: { id: Section; label: string; href: string }[] = [
   { id: "inbox", label: "Inbox", href: "#" },
   { id: "tasks", label: "Tasks", href: "#" },
   { id: "activity", label: "Activity", href: "#" },
-  { id: "you", label: "You", href: "#" },
+  { id: "you", label: "You", href: "/you" },
 ];
 
-export function Sidebar({ active, inboxCount }: { active: Section; inboxCount?: number }) {
+export function Sidebar({
+  active,
+  inboxCount,
+  signedIn = false,
+}: {
+  active: Section;
+  inboxCount?: number;
+  signedIn?: boolean;
+}) {
   return (
     <nav aria-label="Main" className={styles.sidebar}>
       <div className={styles.brand}>
@@ -23,7 +31,7 @@ export function Sidebar({ active, inboxCount }: { active: Section; inboxCount?: 
         {SECTIONS.map((s) => (
           <li key={s.id}>
             <a
-              href={s.href}
+              href={s.id === "you" && !signedIn ? "/sign-in" : s.href}
               className={s.id === active ? `${styles.link} ${styles.active}` : styles.link}
               aria-current={s.id === active ? "page" : undefined}
             >

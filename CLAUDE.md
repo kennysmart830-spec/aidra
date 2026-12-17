@@ -13,7 +13,7 @@
 - Name: Aidra. Users can rename the assistant and pick its voice.
 - Web app for desktop; native iPhone and Android apps for phones.
 - Markets: US and UK first, then English-speaking, then Europe and Asia, then Africa including Nigeria.
-- Pricing: Free; Personal $15–$20/month; Executive $40–$60/month; Team per seat.
+- Pricing: Free; Personal $24.99/month (decided 17 Dec); Executive $40–$60/month; Team per seat.
 - Autonomy levels: "Just do it", "Draft and ask", "Always ask". Payments and bookings always ask.
 
 ## Stack

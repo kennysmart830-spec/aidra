@@ -65,7 +65,7 @@ Fyxer (email), Lindy (workflow builder), Motion (AI calendar), Howie (scheduling
 | Plan | Price (US / Nigeria later) |
 | --- | --- |
 | Free | $0 |
-| Personal | $15–$20 / ₦5,000–₦8,000 a month |
+| Personal | $24.99 / ₦5,000–₦8,000 a month |
 | Executive | $40–$60 / ₦15,000–₦25,000 a month |
 | Team | Per seat |
 
@@ -89,7 +89,7 @@ About 10 busy professionals (mostly US and UK) use the beta free for 3–4 weeks
 1. **Every device, in sync.** The server is the source of truth; each device applies numbered sync events in order. Changes show on all devices within about 2 seconds. Notifications go to every signed-in device (quiet devices silently); handling one clears it everywhere. Conversations continue across devices. Devices list with remote sign-out.
 2. **Aidra sounds like the owner.** Writing style learned from sent mail and messages (greetings, sign-offs, phrases, sentence length, formality per person), improved by every edit; an editable "How I write as you" page. Voice: stock voices, or the owner's own cloned voice (with consent), which speaks only to the owner.
 3. **Catch-up.** Mail that arrived while asleep or away, with Reply / Schedule a reply / Ignore. Call back later with a reminder 5 minutes before. Missed calls: phones don't let apps read call history, so unanswered calls forward to a personal Aidra number (Phase 2, needs a phone-number provider).
-4. **Models.** Claude Sonnet 5.5 for conversation, planning and writing as the owner; Claude Haiku 5.5 for sorting, summaries and extraction; Claude Opus 5.5 later for the hardest planning on Executive. Estimated cost per user per month: typical $5–$9, heavy $15–$19 including voice and messaging. No visible usage limits; only an invisible safeguard against automated abuse. Recommended Personal price: $24.99 (owner to decide), because app stores take 15%.
+4. **Models.** Claude Sonnet 5.5 for conversation, planning and writing as the owner; Claude Haiku 5.5 for sorting, summaries and extraction; Claude Opus 5.5 later for the hardest planning on Executive. Estimated cost per user per month: typical $5–$9, heavy $15–$19 including voice and messaging. No visible usage limits; only an invisible safeguard against automated abuse. Personal price decided: $24.99, because app stores take 15%.
 
 ## Phases
 

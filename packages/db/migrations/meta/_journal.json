@@ -8,6 +8,20 @@
       "when": 1797529690145,
       "tag": "0000_init",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797531848496,
+      "tag": "0001_auth_and_devices",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797531849112,
+      "tag": "0002_drop_connected_accounts",
+      "breakpoints": true
     }
   ]
 }

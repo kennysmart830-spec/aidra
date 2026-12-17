@@ -22,7 +22,6 @@ const userRef = () =>
     .references(() => users.id, { onDelete: "cascade" });
 
 export const platformEnum = pgEnum("platform", ["ios", "android", "web"]);
-export const providerEnum = pgEnum("provider", ["google", "microsoft"]);
 export const planEnum = pgEnum("plan", ["free", "personal", "executive", "team"]);
 export const taskStatusEnum = pgEnum("task_status", ["open", "done", "cancelled"]);
 export const needsYouStatusEnum = pgEnum("needs_you_status", ["open", "approved", "declined", "expired"]);
@@ -31,7 +30,10 @@ export const actionStatusEnum = pgEnum("action_status", ["done", "undone", "fail
 export const users = pgTable("users", {
   id: id(),
   email: text("email").notNull().unique(),
-  name: text("name"),
+  /** Better Auth requires a name; Google provides one. */
+  name: text("name").notNull().default(""),
+  emailVerified: boolean("email_verified").notNull().default(false),
+  image: text("image"),
   timeZone: text("time_zone").notNull().default("UTC"),
   plan: planEnum("plan").notNull().default("free"),
   /** The assistant's name as the user chose it (default "Aidra"). */
@@ -57,6 +59,8 @@ export const devices = pgTable(
     platform: platformEnum("platform").notNull(),
     /** Push token (Expo for phones, Web Push subscription JSON for browsers). */
     pushToken: text("push_token"),
+    /** The sign-in session this device uses; deleting it signs the device out. */
+    sessionId: uuid("session_id").references(() => sessions.id, { onDelete: "set null" }),
     quiet: boolean("quiet").notNull().default(false),
     /** The last sync event this device has applied. */
     lastSeq: bigint("last_seq", { mode: "number" }).notNull().default(0),
@@ -67,23 +71,59 @@ export const devices = pgTable(
   (t) => [index("devices_user_idx").on(t.userId)],
 );
 
-/** Google or Microsoft accounts linked for calendar and mail. Tokens are stored encrypted. */
-export const connectedAccounts = pgTable(
-  "connected_accounts",
+/**
+ * Sign-in sessions (Better Auth). Each signed-in device has its own session,
+ * so signing a device out deletes its session.
+ */
+export const sessions = pgTable(
+  "sessions",
   {
     id: id(),
     userId: userRef(),
-    provider: providerEnum("provider").notNull(),
-    accountEmail: text("account_email").notNull(),
-    scopes: text("scopes").array().notNull(),
-    accessTokenEnc: text("access_token_enc").notNull(),
-    refreshTokenEnc: text("refresh_token_enc"),
-    expiresAt: timestamp("expires_at", { withTimezone: true }),
+    token: text("token").notNull().unique(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    ipAddress: text("ip_address"),
+    userAgent: text("user_agent"),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
-  (t) => [uniqueIndex("connected_accounts_unique").on(t.userId, t.provider, t.accountEmail)],
+  (t) => [index("sessions_user_idx").on(t.userId)],
 );
+
+/**
+ * Linked sign-in accounts (Better Auth): Google now, Microsoft in Phase 2.
+ * OAuth tokens are encrypted before storage (account.encryptOAuthTokens).
+ * Calendar and Gmail access are added to the same Google account in Phase 1.
+ */
+export const accounts = pgTable(
+  "accounts",
+  {
+    id: id(),
+    userId: userRef(),
+    accountId: text("account_id").notNull(),
+    providerId: text("provider_id").notNull(),
+    accessToken: text("access_token"),
+    refreshToken: text("refresh_token"),
+    idToken: text("id_token"),
+    accessTokenExpiresAt: timestamp("access_token_expires_at", { withTimezone: true }),
+    refreshTokenExpiresAt: timestamp("refresh_token_expires_at", { withTimezone: true }),
+    scope: text("scope"),
+    password: text("password"),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index("accounts_user_idx").on(t.userId)],
+);
+
+/** One-time values for sign-in flows (Better Auth). */
+export const verifications = pgTable("verifications", {
+  id: id(),
+  identifier: text("identifier").notNull(),
+  value: text("value").notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
 
 /**
  * The change log that keeps every device in sync. seq increases by one per user;
