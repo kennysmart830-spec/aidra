@@ -1,0 +1,303 @@
+# Aidra build checklist
+
+We work through one part at a time, in order, and tick each item only when it works on web and phone. Each part ends with a "Done when" test; we don't start the next part until it passes.
+
+This file mirrors the "Build checklist" tab of the [live plan](https://claude.ai/artifact/BAFgfCzG9YfKgZAsNHwZZV). Keep both up to date.
+
+## Planning
+
+- [x] Product idea, name (Aidra) and other name options
+- [x] Research on how top executive assistants work, turned into features
+- [x] A day with the app, features by module, autonomy levels
+- [x] Phone limits and the integrations we need
+- [x] Architecture, tech stack and build phases
+- [x] Pricing and markets (US, UK and English-speaking markets first)
+- [x] Risks and decisions
+- [x] Similar apps and their pain points
+- [x] Design direction ("calm executive")
+- [x] Budget to launch and what to outsource
+- [x] Design canvas started: style guide and first screens
+- [x] GitHub repository created
+
+**Done when:** the repository exists and this session can push to it.
+
+## Phase 0: Foundations
+
+The ground everything else stands on: accounts, brand, screens, code, sign-in, and a first conversation with Aidra.
+
+### 0.1 Accounts and legal basics
+
+- [x] GitHub repository created and connected to the cloud session
+- [ ] Trademark search for "Aidra" (US and UK); domain checked and bought
+- [ ] Decide where to register the company (US via Stripe Atlas, or UK Ltd)
+- [ ] Apple Developer account ($99 a year) and Google Play Console ($25 once)
+- [ ] Anthropic API account for Claude
+- [ ] Google Cloud project with sign-in, Calendar and Gmail access, in testing mode
+- [ ] Microsoft app registration for Outlook (ready for Phase 2)
+
+**Done when:** every account exists and every key is stored in the hosting settings, never in the code.
+
+### 0.2 Brand
+
+- [ ] Logo and app icon (outsourced brand designer), using the canvas colours
+- [ ] Colour and font choices confirmed by you on the design canvas
+- [ ] Aidra's default voice picked from 3 samples; 4–6 voices for users to choose from
+
+**Done when:** the icon looks right on a real iPhone and Android home screen.
+
+### 0.3 Screens on the design canvas
+
+- [x] Style guide: colours, fonts, buttons, cards
+- [x] Welcome and sign-in
+- [ ] Set-up: connect Google or Microsoft, five quick questions, pick Aidra's voice
+- [x] Today (home), with the "Needs you" stack
+- [x] Talk to Aidra: listening, transcript, plan card
+- [ ] Inbox, Tasks, You (settings and memory), Activity log
+- [ ] Desktop web layout for each screen (Today done)
+- [ ] You review and approve every screen before we build it
+
+**Done when:** you can look at each screen on the canvas and say "yes, build that".
+
+### 0.4 Code foundation
+
+- [ ] One repository holding the web app (Next.js), the phone app (Expo) and shared code
+- [ ] Automatic checks on every push: formatting, type errors, tests
+- [ ] Web app deploys to Vercel on every push, with a preview link for each change
+- [ ] Phone app builds for iPhone (TestFlight) and Android (internal testing)
+- [ ] Neon database with the first tables: users, connected accounts, tasks, reminders, actions, memory
+- [ ] Stored sign-in tokens encrypted
+
+**Done when:** a change pushed from your phone or laptop appears on the web preview within minutes, and the phone app installs on both platforms.
+
+### 0.5 Sign-in and account
+
+- [ ] Sign in with Google, Microsoft or email, on web, iPhone and Android
+- [ ] One account syncs across every device
+- [ ] Account page: name, time zone, delete account, download my data
+
+**Done when:** you sign in on your laptop and phone, and both show the same account.
+
+### 0.6 Talk to Aidra
+
+- [ ] Type to Aidra, with the reply appearing as it is written
+- [ ] Speak to Aidra, with a live transcript
+- [ ] Aidra answers out loud in the chosen voice
+- [ ] Plan card: Aidra lists the steps before acting
+- [ ] Voice recognition so Aidra answers only your voice (PIN or face ID stays the real lock)
+
+**Done when:** you can ask Aidra something by voice and by text, on web and phone, and get a clear spoken answer.
+
+## Phase 1: MVP, "your day, handled"
+
+The first version people use every day: calendar, inbox, reminders, calls and a daily brief, with trust built in. It ends with the first 10 users, then public launch.
+
+### 1.1 Calendar
+
+- [ ] Connect Google Calendar (read and write)
+- [ ] Today timeline on phone and desktop
+- [ ] Create, move and cancel events by voice or text
+- [ ] Spot clashes and back-to-back meetings; propose fixes
+- [ ] Travel buffers and protected focus blocks
+- [ ] Find a time that suits several people and send the invite
+
+**Done when:** you run a full week of your real calendar through Aidra without opening Google Calendar.
+
+### 1.2 Inbox
+
+- [ ] Connect Gmail
+- [ ] Sort mail into Act now, Reply, Waiting on, Read later
+- [ ] Short summaries of long threads
+- [ ] Learn your writing style from your sent mail
+- [ ] Drafted replies; send now or schedule
+- [ ] Chase people who haven't replied
+
+**Done when:** most drafts need only small edits before you send them.
+
+### 1.3 Tasks and reminders
+
+- [ ] Reminders for you, as phone notifications
+- [ ] Recurring tasks (every Monday, monthly)
+- [ ] Promises found in your email become tasks ("I'll send it Friday")
+- [ ] Reminders to chosen people by email ("remind Ada and Femi, not the whole team")
+
+**Done when:** nothing you promised slips through for two weeks of real use.
+
+### 1.4 Calls
+
+- [ ] Call reminder notification; one tap opens the dialer with the number ready
+- [ ] Context card on the call: last emails, notes, agenda
+- [ ] Android option: dial straight away after the tap
+
+**Done when:** a scheduled call reaches your dialer in one tap on both phones.
+
+### 1.5 Morning brief and evening wrap-up
+
+- [ ] Wake-up alarm that starts the morning brief
+- [ ] Spoken and written brief: meetings, prep, urgent mail, money due
+- [ ] Evening wrap-up: done, waiting on others, moved to tomorrow
+
+**Done when:** the brief tells you everything you need in under two minutes.
+
+### 1.6 Trust and control
+
+- [ ] Autonomy levels for each kind of action, changeable in settings
+- [ ] "Needs you" stack for approvals on Today
+- [ ] Activity log with Undo where possible
+- [ ] Face ID or PIN for sensitive actions
+- [ ] "What I know about you" page you can read and edit
+
+**Done when:** Aidra never sends or changes anything that its autonomy level says to ask about first.
+
+### 1.7 Cost, speed and reliability
+
+- [ ] Route tasks by model: the top model plans and writes, the fast cheap model sorts and checks
+- [ ] Track AI cost per user per day
+- [ ] Error alerts and uptime monitoring
+- [ ] Replies start in under 2 seconds
+
+**Done when:** AI costs for a typical user stay under about $8 a month, so the Personal plan makes a profit.
+
+### 1.8 Beta with the first 10 users
+
+- [ ] Privacy policy and terms live (outsourced lawyer review)
+- [ ] Recruit 10 busy professionals, mostly US and UK; send the invite
+- [ ] Install through TestFlight (iPhone) and Google Play testing (Android)
+- [ ] 3–4 weeks of daily use, with a short feedback call each week
+- [ ] Fix the top problems; confirm prices and plan limits
+- [ ] Collect quotes for testimonials
+
+**Done when:** at least 7 of the 10 still use Aidra daily in week 4.
+
+### 1.9 Public launch
+
+- [ ] Google security assessment passed (needed above 100 Gmail users)
+- [ ] Penetration test done and its findings fixed
+- [ ] Subscriptions: Stripe on web; App Store and Google Play billing in the apps
+- [ ] App Store and Play listings, screenshots and launch video
+- [ ] Landing website with sign-up
+- [ ] Launch in the US and UK
+
+**Done when:** anyone in the US or UK can find Aidra, subscribe and be set up in 3 minutes.
+
+## Phase 2: "Talk to people for me"
+
+Aidra starts messaging people for you, works with Outlook, and helps with money.
+
+### 2.1 Messages
+
+- [ ] Scheduled texts from an Aidra business number (Twilio), with US and UK sender registration
+- [ ] WhatsApp Business messages with approved templates
+- [ ] Choose exactly who gets each message: one person, chosen people or a group
+- [ ] Pre-filled message that sends from your own number in one tap
+- [ ] Replies come back into Aidra's inbox
+
+**Done when:** "Text Ada and Femi at 9am Monday about the launch" arrives on time, only to them.
+
+### 2.2 Outlook
+
+- [ ] Connect Outlook mail and calendar (Microsoft)
+- [ ] Every Phase 1 feature works the same on Outlook as on Gmail
+
+**Done when:** an Outlook user can't tell the difference from a Gmail user.
+
+### 2.3 Money
+
+- [ ] Connect bank accounts read-only (Plaid in the US, TrueLayer in the UK and EU)
+- [ ] Bills and due dates found automatically
+- [ ] Cash-flow view: what comes in and goes out until next payday
+- [ ] "Can I afford this?" check against bills and plans
+- [ ] Transfer reminders that open your bank's app
+
+**Done when:** Aidra correctly warns you before a plan would leave you short.
+
+### 2.4 Money safety
+
+- [ ] Legal check of money features in the US and UK
+- [ ] Security review of bank data handling
+- [ ] Face ID or PIN on every money screen
+
+**Done when:** the lawyer and the security reviewer both sign off.
+
+## Phase 3: "Book it"
+
+Aidra books travel and reservations within your rules, and always asks before paying.
+
+### 3.1 Travel profile
+
+- [ ] Saved preferences: seat, airlines, hotel chains, budget limits, loyalty numbers, passport details (encrypted)
+- [ ] Aidra learns from past bookings found in your email
+
+**Done when:** Aidra fills a booking form with no questions you've already answered.
+
+### 3.2 Flights
+
+- [ ] Search and compare flights (Duffel)
+- [ ] Three best options shown with prices; you tap to approve
+- [ ] Booking, ticket email and calendar entry made automatically
+
+**Done when:** "Book me a morning flight to London on the 20th, aisle seat" ends in a real ticket after one tap.
+
+### 3.3 Hotels, trains and restaurants
+
+- [ ] Choose and sign up with a hotel partner
+- [ ] Trains (UK and Europe partner)
+- [ ] Restaurant reservations
+
+**Done when:** a full trip (flight, hotel, train, dinner) books from one request.
+
+### 3.4 Itinerary and changes
+
+- [ ] One itinerary per trip, on phone and desktop
+- [ ] Alerts for delays, gate changes and cancellations
+- [ ] Rebooking options offered when plans change
+
+**Done when:** a delayed flight triggers an alert and new options within minutes.
+
+### 3.5 Paying safely
+
+- [ ] Saved cards through a payment partner; we never store card numbers
+- [ ] Every payment needs face ID or PIN
+- [ ] Receipts filed automatically
+
+**Done when:** no booking is ever paid without your confirmation.
+
+## Phase 4: Teams
+
+One business shares Aidra across its people.
+
+### 4.1 Team accounts
+
+- [ ] Team plan with per-seat billing
+- [ ] Admin: invite and remove people, set what Aidra may do for each
+
+### 4.2 Delegation
+
+- [ ] Give tasks to team members through Aidra; Aidra chases them
+- [ ] Team view: who is doing what, what is late
+- [ ] Shared calendars and meeting scheduling across the team
+
+**Done when:** a 10-person team runs its weekly work through Aidra.
+
+## Phase 5: New markets
+
+After the US and UK work well, Aidra goes global.
+
+### 5.1 Canada, Australia, Ireland and the rest of the English-speaking world
+
+- [ ] Local prices and time zones; local phone numbers for texts
+
+### 5.2 Europe and Asia
+
+- [ ] More languages for Aidra's voice and text
+- [ ] EU data hosting and GDPR checks
+- [ ] Local bank and travel partners
+
+### 5.3 Africa, including Nigeria
+
+- [ ] Naira pricing (₦5,000–₦8,000 Personal, ₦15,000–₦25,000 Executive)
+- [ ] Payments through Paystack or Flutterwave
+- [ ] Bank data through Mono
+- [ ] Nigeria data protection (NDPA) compliance
+- [ ] WhatsApp-first messaging, since most people there message on WhatsApp
+
+**Done when:** a user in each new market can subscribe in local currency and use every feature that their local partners support.

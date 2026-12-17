@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Aidra desktop Today</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500&family=Inter:wght@400;500;600&display=swap">
+<style>
+body{margin:0}
+a{color:#1E5B4A}a:hover{color:#15433A}
+</style>
+</helmet>
+<div style="min-height: 900px; box-sizing: border-box; background: #F6F4EF; color: #15171C; font-family: Inter, system-ui, sans-serif; display: flex; flex-wrap: wrap">
+  <nav aria-label="Main" style="flex: 1 1 220px; max-width: 260px; box-sizing: border-box; padding: 28px 16px; border-right: 1px solid #E3DED3; display: flex; flex-direction: column; gap: 28px">
+    <div style="display: flex; align-items: center; gap: 10px; padding: 0 8px">
+      <div style="width: 34px; height: 34px; border-radius: 17px; background: #1E5B4A; display: flex; align-items: center; justify-content: center"><span style="font-family: Fraunces, Georgia, serif; font-size: 19px; font-weight: 500; color: #F6F4EF; line-height: 1">a</span></div>
+      <span style="font-family: Fraunces, Georgia, serif; font-size: 22px; font-weight: 500">Aidra</span>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 4px">
+      <a href="#" style="height: 44px; padding: 0 12px; border-radius: 12px; background: #E9F0EC; color: #1E5B4A; font-size: 15px; font-weight: 600; text-decoration: none; display: flex; align-items: center">Today</a>
+      <a href="#" style="height: 44px; padding: 0 12px; border-radius: 12px; color: #2A2D33; font-size: 15px; font-weight: 500; text-decoration: none; display: flex; align-items: center; justify-content: space-between">Inbox<span style="font-size: 12px; font-weight: 600; color: #5B5F66">12</span></a>
+      <a href="#" style="height: 44px; padding: 0 12px; border-radius: 12px; color: #2A2D33; font-size: 15px; font-weight: 500; text-decoration: none; display: flex; align-items: center">Tasks</a>
+      <a href="#" style="height: 44px; padding: 0 12px; border-radius: 12px; color: #2A2D33; font-size: 15px; font-weight: 500; text-decoration: none; display: flex; align-items: center">Activity</a>
+      <a href="#" style="height: 44px; padding: 0 12px; border-radius: 12px; color: #2A2D33; font-size: 15px; font-weight: 500; text-decoration: none; display: flex; align-items: center">You</a>
+    </div>
+  </nav>
+
+  <main style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 40px 48px; display: flex; flex-direction: column; gap: 28px">
+    <div style="display: flex; flex-direction: column; gap: 6px">
+      <span style="font-size: 14px; font-weight: 500; color: #5B5F66">Wednesday, 17 December</span>
+      <h1 style="margin: 0; font-family: Fraunces, Georgia, serif; font-weight: 500; font-size: 42px; line-height: 1.1">Good morning, Alex</h1>
+      <span style="font-size: 16px; color: #3D4148">3 meetings, 2 things need you, rent is due Friday.</span>
+    </div>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start">
+      <section style="flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 12px">
+        <h2 style="margin: 0; font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #8A5A00">Needs you</h2>
+        <div style="background: #FBEFD9; border: 1px solid #EBD3A8; border-radius: 16px; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px">
+          <span style="font-size: 16px; font-weight: 600">Move the dentist to 14:00?</span>
+          <span style="font-size: 14px; line-height: 1.45; color: #3D4148">It clashes with your 11:00 product review.</span>
+          <div style="display: flex; gap: 8px"><button type="button" style="height: 44px; padding: 0 18px; border-radius: 22px; border: none; background: #1E5B4A; color: #FFFFFF; font: 600 14px Inter, sans-serif">Move it</button><button type="button" style="height: 44px; padding: 0 16px; border-radius: 22px; border: 1px solid #D8BF8F; background: #FFFFFF; color: #15171C; font: 600 14px Inter, sans-serif">Not now</button></div>
+        </div>
+        <div style="background: #FBEFD9; border: 1px solid #EBD3A8; border-radius: 16px; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px">
+          <span style="font-size: 16px; font-weight: 600">Reply to Sarah Okafor</span>
+          <span style="font-size: 14px; line-height: 1.45; color: #3D4148">"Thursday at 10:00 works. I'll bring the Q1 numbers."</span>
+          <div style="display: flex; gap: 8px"><button type="button" style="height: 44px; padding: 0 18px; border-radius: 22px; border: none; background: #1E5B4A; color: #FFFFFF; font: 600 14px Inter, sans-serif">Send</button><button type="button" style="height: 44px; padding: 0 16px; border-radius: 22px; border: 1px solid #D8BF8F; background: #FFFFFF; color: #15171C; font: 600 14px Inter, sans-serif">Edit</button></div>
+        </div>
+      </section>
+
+      <section style="flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 12px">
+        <h2 style="margin: 0; font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #5B5F66">Today</h2>
+        <div style="background: #FFFFFF; border: 1px solid #E3DED3; border-radius: 16px; display: flex; flex-direction: column">
+          <div style="padding: 16px 18px; display: flex; gap: 16px; border-bottom: 1px solid #EFEBE3"><span style="width: 52px; font-size: 14px; font-weight: 600; color: #1E5B4A">09:30</span><div style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 15px; font-weight: 600">Call with Sarah Okafor</span><span style="font-size: 13px; color: #5B5F66">Q1 numbers · 20 min</span></div></div>
+          <div style="padding: 16px 18px; display: flex; gap: 16px; border-bottom: 1px solid #EFEBE3"><span style="width: 52px; font-size: 14px; font-weight: 600; color: #3D4148">11:00</span><div style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 15px; font-weight: 600">Product review with Tunde</span><span style="font-size: 13px; color: #5B5F66">Prep notes ready</span></div></div>
+          <div style="padding: 16px 18px; display: flex; gap: 16px; border-bottom: 1px solid #EFEBE3"><span style="width: 52px; font-size: 14px; font-weight: 600; color: #3D4148">14:00</span><div style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 15px; font-weight: 600">Dentist</span><span style="font-size: 13px; color: #5B5F66">Waiting for your OK to move</span></div></div>
+          <div style="padding: 16px 18px; display: flex; gap: 16px"><span style="width: 52px; font-size: 14px; font-weight: 600; color: #3D4148">16:00</span><div style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 15px; font-weight: 600">Focus time</span><span style="font-size: 13px; color: #5B5F66">Protected by Aidra</span></div></div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <aside aria-label="Aidra" style="flex: 1 1 320px; max-width: 380px; box-sizing: border-box; padding: 28px 24px; background: #FFFFFF; border-left: 1px solid #E3DED3; display: flex; flex-direction: column; gap: 16px">
+    <div style="display: flex; align-items: center; gap: 10px">
+      <div style="width: 32px; height: 32px; border-radius: 16px; background: #1E5B4A; display: flex; align-items: center; justify-content: center"><span style="font-family: Fraunces, Georgia, serif; font-size: 18px; font-weight: 500; color: #F6F4EF; line-height: 1">a</span></div>
+      <span style="font-size: 16px; font-weight: 600">Aidra</span>
+    </div>
+    <div style="align-self: flex-end; max-width: 85%; background: #F6F4EF; border-radius: 16px 16px 4px 16px; padding: 12px 14px; font-size: 14px; line-height: 1.5">Book me a morning flight to London on the 20th, aisle seat.</div>
+    <div style="max-width: 92%; border: 1px solid #E3DED3; border-radius: 16px 16px 16px 4px; padding: 12px 14px; font-size: 14px; line-height: 1.5; color: #2A2D33">I found 3 options before 11:00. The 07:40 fits your calendar best. Nothing is booked until you choose.</div>
+    <div style="flex-grow: 1"></div>
+    <div style="display: flex; gap: 8px; align-items: center">
+      <label for="ask-desktop" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Ask Aidra</label>
+      <input id="ask-desktop" type="text" placeholder="Ask Aidra anything…" style="flex-grow: 1; min-width: 0; height: 48px; box-sizing: border-box; padding: 0 16px; border-radius: 24px; border: 1px solid #CFC8BA; background: #FFFFFF; font: 400 14px Inter, sans-serif; color: #15171C">
+      <button type="button" aria-label="Talk to Aidra" style="width: 48px; height: 48px; flex-shrink: 0; border-radius: 24px; border: none; background: #1E5B4A; display: flex; align-items: center; justify-content: center">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"></rect><path d="M5 11a7 7 0 0 0 14 0"></path><path d="M12 18v3"></path></svg>
+      </button>
+    </div>
+  </aside>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

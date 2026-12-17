@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Aidra Today</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500&family=Inter:wght@400;500;600&display=swap">
+<style>
+body{margin:0}
+a{color:#1E5B4A}a:hover{color:#15433A}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F6F4EF; color: #15171C; font-family: Inter, system-ui, sans-serif; display: flex; flex-direction: column; overflow: hidden">
+  <div style="flex-grow: 1; min-height: 0; overflow-y: auto; padding: 56px 20px 24px; display: flex; flex-direction: column; gap: 20px">
+    <div style="display: flex; justify-content: space-between; align-items: flex-start">
+      <div style="display: flex; flex-direction: column; gap: 4px">
+        <span style="font-size: 13px; font-weight: 500; color: #5B5F66">Wednesday, 17 December</span>
+        <h1 style="margin: 0; font-family: Fraunces, Georgia, serif; font-weight: 500; font-size: 30px; line-height: 1.15">Good morning, Alex</h1>
+        <span style="font-size: 14px; color: #3D4148">3 meetings · {{needCountLabel}}</span>
+      </div>
+      <div style="width: 40px; height: 40px; border-radius: 20px; background: #E7E1D5; display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 600; color: #3D4148">A</div>
+    </div>
+
+    <div style="background: #15171C; border-radius: 18px; padding: 16px 18px; display: flex; align-items: center; gap: 14px">
+      <button type="button" aria-label="Play morning brief" style="width: 44px; height: 44px; flex-shrink: 0; border-radius: 22px; border: none; background: #B8904A; display: flex; align-items: center; justify-content: center">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="#15171C" aria-hidden="true"><path d="M8 5v14l11-7z"></path></svg>
+      </button>
+      <div style="display: flex; flex-direction: column; gap: 2px">
+        <span style="font-size: 15px; font-weight: 600; color: #F6F4EF">Your morning brief</span>
+        <span style="font-size: 13px; color: #C9C4B8">1 min · meetings, 2 emails, rent due Friday</span>
+      </div>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 10px">
+      <span style="font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #8A5A00">Needs you</span>
+      <sc-for list="{{needs}}" as="item" hint-placeholder-count="2">
+        <div style="background: #FBEFD9; border: 1px solid #EBD3A8; border-radius: 16px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px">
+          <div style="display: flex; flex-direction: column; gap: 3px">
+            <span style="font-size: 15px; font-weight: 600">{{item.title}}</span>
+            <span style="font-size: 14px; line-height: 1.45; color: #3D4148">{{item.detail}}</span>
+          </div>
+          <div style="display: flex; gap: 8px">
+            <button type="button" onClick="{{item.approve}}" style="height: 44px; padding: 0 18px; border-radius: 22px; border: none; background: #1E5B4A; color: #FFFFFF; font: 600 14px Inter, sans-serif">{{item.action}}</button>
+            <button type="button" onClick="{{item.later}}" style="height: 44px; padding: 0 16px; border-radius: 22px; border: 1px solid #D8BF8F; background: #FFFFFF; color: #15171C; font: 600 14px Inter, sans-serif">Not now</button>
+          </div>
+        </div>
+      </sc-for>
+      <sc-if value="{{allClear}}" hint-placeholder-val="{{ false }}">
+        <div style="background: #FFFFFF; border: 1px solid #E3DED3; border-radius: 16px; padding: 16px; display: flex; gap: 10px; align-items: center">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1E5B4A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg>
+          <span style="font-size: 15px; color: #2A2D33">All clear. Aidra has the rest.</span>
+        </div>
+      </sc-if>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 10px">
+      <span style="font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #5B5F66">Today</span>
+      <div style="background: #FFFFFF; border: 1px solid #E3DED3; border-radius: 16px; display: flex; flex-direction: column">
+        <div style="padding: 14px 16px; display: flex; align-items: center; gap: 14px; border-bottom: 1px solid #EFEBE3">
+          <span style="width: 48px; font-size: 14px; font-weight: 600; color: #1E5B4A">09:30</span>
+          <div style="flex-grow: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 15px; font-weight: 600">Call with Sarah Okafor</span><span style="font-size: 13px; color: #5B5F66">Q1 numbers · 20 min</span></div>
+          <button type="button" aria-label="Call Sarah" style="width: 44px; height: 44px; border-radius: 22px; border: 1px solid #CFC8BA; background: #FFFFFF; display: flex; align-items: center; justify-content: center">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1E5B4A" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"></path></svg>
+          </button>
+        </div>
+        <div style="padding: 14px 16px; display: flex; align-items: center; gap: 14px; border-bottom: 1px solid #EFEBE3">
+          <span style="width: 48px; font-size: 14px; font-weight: 600; color: #3D4148">11:00</span>
+          <div style="flex-grow: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 15px; font-weight: 600">Product review with Tunde</span><span style="font-size: 13px; color: #5B5F66">Prep notes ready</span></div>
+        </div>
+        <div style="padding: 14px 16px; display: flex; align-items: center; gap: 14px">
+          <span style="width: 48px; font-size: 14px; font-weight: 600; color: #3D4148">16:00</span>
+          <div style="flex-grow: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 15px; font-weight: 600">Focus time</span><span style="font-size: 13px; color: #5B5F66">Protected by Aidra</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <nav aria-label="Main" style="height: 84px; flex-shrink: 0; box-sizing: border-box; padding: 8px 12px 20px; background: #FFFFFF; border-top: 1px solid #E3DED3; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: center">
+    <a href="#" style="display: flex; flex-direction: column; align-items: center; gap: 3px; text-decoration: none; color: #1E5B4A; font-size: 11px; font-weight: 600">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path></svg>Today</a>
+    <a href="#" style="display: flex; flex-direction: column; align-items: center; gap: 3px; text-decoration: none; color: #5B5F66; font-size: 11px; font-weight: 500">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16v12H4z"></path><path d="M4 7l8 6 8-6"></path></svg>Inbox</a>
+    <a href="Talk.dc.html" aria-label="Talk to Aidra" style="justify-self: center; width: 60px; height: 60px; margin-top: -26px; border-radius: 30px; background: #1E5B4A; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 0 6px #F6F4EF">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"></rect><path d="M5 11a7 7 0 0 0 14 0"></path><path d="M12 18v3"></path></svg>
+    </a>
+    <a href="#" style="display: flex; flex-direction: column; align-items: center; gap: 3px; text-decoration: none; color: #5B5F66; font-size: 11px; font-weight: 500">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"></path><path d="M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"></path></svg>Tasks</a>
+    <a href="#" style="display: flex; flex-direction: column; align-items: center; gap: 3px; text-decoration: none; color: #5B5F66; font-size: 11px; font-weight: 500">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4 21a8 8 0 0 1 16 0"></path></svg>You</a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { done: [] };
+  }
+  renderVals() {
+    const all = [
+      { id: 'dentist', title: 'Move the dentist to 14:00?', detail: 'It clashes with your 11:00 product review.', action: 'Move it' },
+      { id: 'sarah', title: 'Reply to Sarah Okafor', detail: '"Thursday at 10:00 works. I\'ll bring the Q1 numbers."', action: 'Send' }
+    ];
+    const done = this.state.done;
+    const needs = all.filter((n) => done.indexOf(n.id) === -1).map((n) => ({
+      ...n,
+      approve: () => this.setState({ done: done.concat(n.id) }),
+      later: () => this.setState({ done: done.concat(n.id) })
+    }));
+    const count = needs.length;
+    return {
+      needs,
+      allClear: count === 0,
+      needCountLabel: count === 0 ? 'nothing needs you' : (count === 1 ? '1 needs you' : count + ' need you')
+    };
+  }
+}
+</script>
+</body>
+</html>
