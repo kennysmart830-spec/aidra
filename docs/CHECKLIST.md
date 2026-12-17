@@ -77,11 +77,18 @@ The ground everything else stands on: accounts, brand, screens, code, sign-in, a
 
 ### 0.5 Sign-in and account
 
-- [ ] Sign in with Google, Microsoft or email, on web, iPhone and Android
-- [ ] One account syncs across every device: a change on one shows on all others within about 2 seconds
-- [ ] Devices list on the You page; sign out a lost device remotely; mark a device quiet
-- [ ] Notifications reach every signed-in device; handling one clears it everywhere
-- [ ] Account page: name, time zone, delete account, download my data
+- [x] Sign-in built on our own server and database (Better Auth); Google tokens encrypted at rest
+- [ ] Google sign-in switched on: waiting for you to create the Google Cloud client (guide: `docs/setup/google-cloud.md`)
+- [x] Web: sign-in page; Today shows your name when signed in
+- [ ] Phone: sign in with Google (next step)
+- [x] Live sync on the web: each device catches up, then listens; changes reach other devices within about 2 seconds
+- [x] Approvals sync: handle a "Needs you" card on one device and it disappears on the others
+- [ ] Phone joins live sync (next step)
+- [x] Devices list on the You page: this device marked; make a device quiet; sign out a lost device remotely
+- [ ] Notifications reach every signed-in device (phone push through Expo, free; web push)
+- [x] Download my data (JSON) and delete my account
+- [ ] Time zone and sleep hours editable on the You page
+- [ ] Remove the unused `connected_accounts` table (migration 0002 is ready; waiting for your OK because it deletes a table)
 
 **Done when:** you sign in on your laptop and phone, and both show the same account.
 

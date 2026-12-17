@@ -4,6 +4,7 @@
 
 - **Cloud first.** The owner works from laptop and phone, often with one of them off. Commit and push to GitHub at the end of every piece of work, so any device can continue. Nothing important may live only in one session's container.
 - **One part at a time.** Follow `docs/CHECKLIST.md` in order. Finish a part, check its "Done when" test, tick it, then start the next. No sloppy or half-finished work.
+- **Keep building.** When a part is done, move straight to the next part the owner can use without paying, and keep going phase by phase.
 - **Keep the checklist current.** Tick items in `docs/CHECKLIST.md` as they are done, and in the "Build checklist" tab of the live plan doc (link in README).
 - **Design before build.** Every new screen is designed on the design canvas first and approved by the owner. Copy the canvas source into `design/` when it changes.
 - **Plain language** in the app and in messages to the owner.
