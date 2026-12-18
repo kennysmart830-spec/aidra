@@ -1,14 +1,10 @@
 "use client";
 
+import { GOOGLE_CALENDAR_SCOPES } from "@aidra/core";
 import { useState } from "react";
 import { authClient } from "@/lib/auth-client";
 import styles from "./ConnectCalendar.module.css";
 
-/** Google Calendar permissions; keep in step with lib/google-calendar.ts. */
-const CALENDAR_SCOPES = [
-  "https://www.googleapis.com/auth/calendar.events",
-  "https://www.googleapis.com/auth/calendar.freebusy",
-];
 
 /** Asks Google for calendar access and links it to this Aidra account. */
 export function ConnectCalendar() {
@@ -18,7 +14,13 @@ export function ConnectCalendar() {
   async function connect() {
     setBusy(true);
     setError(null);
-    const result = await authClient.linkSocial({ provider: "google", scopes: CALENDAR_SCOPES, callbackURL: "/" });
+    const result = await authClient.linkSocial({
+      provider: "google",
+      scopes: [...GOOGLE_CALENDAR_SCOPES],
+      callbackURL: "/",
+      // Always show Google's Allow screen here, so Aidra gets lasting access.
+      additionalParams: { prompt: "consent" },
+    });
     if (result.error) {
       setBusy(false);
       setError("Google didn’t connect. Please try again.");

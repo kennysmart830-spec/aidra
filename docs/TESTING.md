@@ -60,3 +60,20 @@ DATABASE_URL=postgresql://postgres@127.0.0.1:5433/aidra_test BETTER_AUTH_SECRET=
   GOOGLE_CLIENT_ID=dummy GOOGLE_CLIENT_SECRET=dummy PORT=3124 pnpm start &
 node scripts/calendar-e2e.mjs
 ```
+
+## Brain shifts (AI failover)
+
+Checks that the brains take over from each other, using a fake AI service.
+With the test database and user from above:
+
+```bash
+cd apps/web && pnpm build
+node scripts/fake-ai.mjs 4466 &
+DATABASE_URL=postgresql://postgres@127.0.0.1:5433/aidra_test BETTER_AUTH_SECRET=local-only-secret-1234567890 \
+  BETTER_AUTH_URL=http://localhost:3124 PORT=3124 AI_GATEWAY_API_KEY=fake OPENROUTER_API_KEY=fake \
+  AIDRA_TEST_AI_URL=http://localhost:4466 pnpm start &
+node scripts/brain-e2e.mjs
+```
+
+The test switch (`AIDRA_TEST_AI_URL`) only works against a local database. Wait a minute between runs:
+a brain that failed rests for 60 seconds.

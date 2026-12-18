@@ -174,3 +174,9 @@ export function freeSlots(
 export function affectsOthers(event: Pick<CalEvent, "attendees">): boolean {
   return (event.attendees ?? []).some((a) => !a.self);
 }
+
+/** Google permissions Aidra asks for to read and change the calendar. */
+export const GOOGLE_CALENDAR_SCOPES = [
+  "https://www.googleapis.com/auth/calendar.events",
+  "https://www.googleapis.com/auth/calendar.freebusy",
+] as const;

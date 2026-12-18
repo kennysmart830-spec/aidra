@@ -5,12 +5,6 @@ import { headers } from "next/headers";
 import { auth } from "./auth";
 import { db, schema } from "./db";
 
-/** Google permissions Aidra asks for when you connect your calendar. */
-export const CALENDAR_SCOPES = [
-  "https://www.googleapis.com/auth/calendar.events",
-  "https://www.googleapis.com/auth/calendar.freebusy",
-];
-
 /**
  * Test seam: against a local test database only, AIDRA_TEST_GOOGLE_API and
  * AIDRA_TEST_GOOGLE_TOKEN point the calendar at a fake Google Calendar

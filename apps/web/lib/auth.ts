@@ -1,5 +1,6 @@
 import "server-only";
 import { expo } from "@better-auth/expo";
+import { GOOGLE_CALENDAR_SCOPES } from "@aidra/core";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { nextCookies } from "better-auth/next-js";
@@ -74,12 +75,17 @@ export const auth = betterAuth({
         google: {
           clientId: googleClientId as string,
           clientSecret: googleClientSecret as string,
-          // Sign-in asks only for name and email. Calendar (and later Gmail)
-          // access is asked for separately, when the user connects it.
-          scope: ["openid", "email", "profile"],
+          // One trip to Google: signing in with Google also asks for calendar
+          // access, so a new user picks their account, taps Allow once, and
+          // Aidra is connected. Google lets them untick calendar if they wish.
+          // (Name, email and sign-in are always included by Better Auth.)
+          scope: [...GOOGLE_CALENDAR_SCOPES],
           // Needed so Aidra can keep working (refresh) without asking again.
           accessType: "offline",
-          prompt: "select_account consent",
+          // Only "choose an account". Google shows its Allow screen by itself
+          // the first time (or when new access is asked for), not every time.
+          // "Connect Google Calendar" asks for the Allow screen explicitly.
+          prompt: "select_account",
         },
       }
     : {},

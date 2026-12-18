@@ -1,11 +1,19 @@
 import "server-only";
 import {
   assistantSystemPrompt,
+  brainShifts,
   contextLine,
+  continuationNote,
   costOf,
   demoReply,
+  gatewayModelId,
+  joinContinuation,
   modelForJob,
+  shiftOrder,
+  type Brain,
+  type BrainHealth,
   type ChatMessageData,
+  type TokenUsage,
 } from "@aidra/core";
 import Anthropic from "@anthropic-ai/sdk";
 import { getVercelOidcToken } from "@vercel/oidc";
@@ -14,45 +22,207 @@ import { db, schema } from "./db";
 
 const MAX_HISTORY = 20;
 const MAX_CHARS = 4000;
+const MAX_TOKENS = 4000;
+/** A brain that goes quiet this long (before or during its reply) is treated as down. */
+const FIRST_WORD_TIMEOUT_MS = 25_000;
+const IDLE_TIMEOUT_MS = 20_000;
 
 /**
- * Which brain answers:
- * - "anthropic": ANTHROPIC_API_KEY is set (the long-term setup).
- * - "gateway": Vercel AI Gateway, which serves the same Claude models through
- *   the same Messages API. On Vercel it authenticates with the deployment's
- *   own OIDC token, so no key is needed; AI_GATEWAY_API_KEY also works.
- * - "demo": neither is available; Aidra gives demo replies.
+ * Test seam: against a local test database only, AIDRA_TEST_AI_URL points
+ * every brain at a fake AI service (scripts/fake-ai.mjs).
  */
-export type BrainMode = "anthropic" | "gateway" | "demo";
+const testAi =
+  process.env.AIDRA_TEST_AI_URL && /@(localhost|127\.0\.0\.1)[:/]/.test(process.env.DATABASE_URL ?? "")
+    ? process.env.AIDRA_TEST_AI_URL
+    : null;
+const GATEWAY_URL = testAi ?? "https://ai-gateway.vercel.sh";
+const OPENROUTER_URL = testAi ? `${testAi}/openrouter` : "https://openrouter.ai/api/v1";
+
+/** "shifts" when at least one AI service is connected, "demo" otherwise. */
+export type BrainMode = "shifts" | "demo";
+
+/** The brains on duty, strongest first (see packages/core/src/brains.ts). */
+export function shifts(): Brain[] {
+  return brainShifts(process.env, modelForJob("conversation", process.env));
+}
 
 export function brainMode(): BrainMode {
-  if (process.env.ANTHROPIC_API_KEY) return "anthropic";
-  // On Vercel (VERCEL=1) the deployment's own OIDC token signs in to the Gateway.
-  if (process.env.AI_GATEWAY_API_KEY || process.env.VERCEL) return "gateway";
-  return "demo";
+  return shifts().length > 0 ? "shifts" : "demo";
 }
 
-export const aiConfigured = brainMode() !== "demo";
-
-const GATEWAY_URL = "https://ai-gateway.vercel.sh";
-
-/** Gateway model names are "anthropic/claude-sonnet-5.5" for "claude-sonnet-5-5". */
-export function gatewayModelId(model: string): string {
-  return `anthropic/${model.replace(/-(\d)-(\d)$/, "-$1.$2")}`;
-}
+/** When each brain last failed, for this server instance. */
+const health: BrainHealth = {};
 
 let directClient: Anthropic | null = null;
 
-/** A client for the brain in use. Gateway clients are made per request: the OIDC token is short-lived. */
-async function anthropic(): Promise<Anthropic> {
-  if (brainMode() !== "gateway") return (directClient ??= new Anthropic());
-  const token = process.env.AI_GATEWAY_API_KEY ?? (await getVercelOidcToken());
-  return new Anthropic({ authToken: token, baseURL: GATEWAY_URL });
+/** A Claude client for the brain. Gateway clients are made per request: an OIDC token is short-lived. */
+async function claudeClient(brain: Brain): Promise<Anthropic> {
+  // No automatic retries: the next shift takes over at once instead.
+  if (brain.kind === "anthropic") return (directClient ??= new Anthropic({ maxRetries: 0 }));
+  return new Anthropic({ authToken: await gatewayToken(), baseURL: GATEWAY_URL, maxRetries: 0 });
 }
 
-/** The model name to send, for the brain in use. */
-function wireModel(model: string): string {
-  return brainMode() === "gateway" ? gatewayModelId(model) : model;
+async function gatewayToken(): Promise<string> {
+  return process.env.AI_GATEWAY_API_KEY ?? (await getVercelOidcToken());
+}
+
+interface BrainInput {
+  system: string;
+  messages: Anthropic.MessageParam[];
+  maxTokens: number;
+}
+
+interface BrainResult {
+  model: string;
+  usage: TokenUsage;
+  refused?: boolean;
+}
+
+/** Thrown when a brain says nothing for too long. */
+class QuietError extends Error {}
+
+/**
+ * Calls `onQuiet` if `touch` is not called within the time allowed: first
+ * FIRST_WORD_TIMEOUT_MS, then IDLE_TIMEOUT_MS between pieces of the reply.
+ */
+function quietWatch(onQuiet: () => void) {
+  let timer = setTimeout(onQuiet, FIRST_WORD_TIMEOUT_MS);
+  return {
+    touch() {
+      clearTimeout(timer);
+      timer = setTimeout(onQuiet, IDLE_TIMEOUT_MS);
+    },
+    stop() {
+      clearTimeout(timer);
+    },
+  };
+}
+
+/** Claude, directly or through the Gateway. Thinking off and low effort: quick and inexpensive. */
+async function* runClaude(brain: Brain, input: BrainInput): AsyncGenerator<string, BrainResult> {
+  const client = await claudeClient(brain);
+  const controller = new AbortController();
+  const watch = quietWatch(() => controller.abort(new QuietError("No answer in time")));
+  try {
+    const stream = client.messages.stream(
+      {
+        model: brain.model,
+        max_tokens: input.maxTokens,
+        system: input.system,
+        messages: input.messages,
+        thinking: { type: "between_tools" },
+        output_config: { effort: "low" },
+        cache_control: { type: "ephemeral" },
+      },
+      { signal: controller.signal },
+    );
+    for await (const event of stream) {
+      watch.touch();
+      if (event.type === "content_block_delta" && event.delta.type === "text_delta") yield event.delta.text;
+    }
+    const final = await stream.finalMessage();
+    const cacheRead = final.usage.cache_read_input_tokens ?? 0;
+    const cacheWrite = final.usage.cache_creation_input_tokens ?? 0;
+    return {
+      model: brain.model,
+      usage: { inputTokens: final.usage.input_tokens + cacheWrite, outputTokens: final.usage.output_tokens, cacheReadTokens: cacheRead },
+      refused: final.stop_reason === "refusal",
+    };
+  } finally {
+    watch.stop();
+  }
+}
+
+interface ChatChunk {
+  model?: string;
+  choices?: { delta?: { content?: string | null } }[];
+  usage?: { prompt_tokens?: number; completion_tokens?: number; prompt_tokens_details?: { cached_tokens?: number } };
+  error?: { message?: string };
+}
+
+/**
+ * Other companies' models through an OpenAI-compatible service (the AI
+ * Gateway or OpenRouter). The service itself tries `brain.backups` in order
+ * if the first model is down.
+ */
+async function* runChatCompletions(brain: Brain, input: BrainInput): AsyncGenerator<string, BrainResult> {
+  const isGateway = brain.kind === "gateway-backup";
+  const url = `${isGateway ? GATEWAY_URL + "/v1" : OPENROUTER_URL}/chat/completions`;
+  const key = isGateway ? await gatewayToken() : (process.env.OPENROUTER_API_KEY as string);
+  const controller = new AbortController();
+  const watch = quietWatch(() => controller.abort(new QuietError("No answer in time")));
+  try {
+    const response = await fetch(url, {
+      method: "POST",
+      signal: controller.signal,
+      headers: {
+        Authorization: `Bearer ${key}`,
+        "Content-Type": "application/json",
+        ...(isGateway ? {} : { "X-Title": "Aidra" }),
+      },
+      body: JSON.stringify({
+        model: brain.model,
+        models: brain.backups,
+        messages: [
+          { role: "system", content: input.system },
+          ...input.messages.map((m) => ({ role: m.role, content: typeof m.content === "string" ? m.content : "" })),
+        ],
+        max_tokens: input.maxTokens,
+        stream: true,
+        stream_options: { include_usage: true },
+        reasoning: { effort: "low" },
+      }),
+    });
+    if (!response.ok || !response.body) {
+      const detail = await response.text().catch(() => "");
+      throw new BrainHttpError(response.status, detail.slice(0, 200));
+    }
+    let model = brain.model;
+    const usage: TokenUsage = { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0 };
+    const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+    let buffer = "";
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      watch.touch();
+      buffer += value;
+      const lines = buffer.split("\n");
+      buffer = lines.pop() ?? "";
+      for (const line of lines) {
+        const data = line.startsWith("data:") ? line.slice(5).trim() : "";
+        if (!data || data === "[DONE]") continue;
+        const chunk = JSON.parse(data) as ChatChunk;
+        if (chunk.error) throw new Error(chunk.error.message ?? "The AI service reported an error");
+        if (chunk.model) model = chunk.model;
+        const text = chunk.choices?.[0]?.delta?.content;
+        if (text) yield text;
+        if (chunk.usage) {
+          const cached = chunk.usage.prompt_tokens_details?.cached_tokens ?? 0;
+          usage.inputTokens = (chunk.usage.prompt_tokens ?? 0) - cached;
+          usage.outputTokens = chunk.usage.completion_tokens ?? 0;
+          usage.cacheReadTokens = cached;
+        }
+      }
+    }
+    return { model, usage };
+  } finally {
+    watch.stop();
+  }
+}
+
+class BrainHttpError extends Error {
+  constructor(
+    readonly status: number,
+    detail: string,
+  ) {
+    super(`HTTP ${status}${detail ? `: ${detail}` : ""}`);
+  }
+}
+
+function runBrain(brain: Brain, input: BrainInput): AsyncGenerator<string, BrainResult> {
+  return brain.kind === "anthropic" || brain.kind === "gateway-claude"
+    ? runClaude(brain, input)
+    : runChatCompletions(brain, input);
 }
 
 /** The conversation so far, oldest first, from the user's sync log. */
@@ -88,18 +258,15 @@ function toApiMessages(history: ChatMessageData[], latestUserText: string, conte
   return turns.map((t) => ({ role: t.role, content: t.text }));
 }
 
-async function recordUsage(userId: string, model: string, usage: Anthropic.Usage) {
-  const cacheRead = usage.cache_read_input_tokens ?? 0;
-  const cacheWrite = usage.cache_creation_input_tokens ?? 0;
-  const inputTokens = usage.input_tokens + cacheWrite;
-  const cost = costOf(model, { inputTokens, outputTokens: usage.output_tokens, cacheReadTokens: cacheRead });
+async function recordUsage(userId: string, model: string, usage: TokenUsage) {
+  const cost = costOf(model, usage);
   await db.insert(schema.aiUsage).values({
     userId,
     job: "conversation",
     model,
-    inputTokens,
-    outputTokens: usage.output_tokens,
-    cacheReadTokens: cacheRead,
+    inputTokens: usage.inputTokens,
+    outputTokens: usage.outputTokens,
+    cacheReadTokens: usage.cacheReadTokens ?? 0,
     costUsd: Number.isFinite(cost) ? cost.toFixed(6) : "0",
   });
 }
@@ -114,20 +281,18 @@ export interface ReplyRequest {
 }
 
 /**
- * Streams Aidra's reply as text chunks. Uses Claude when configured, the demo
- * otherwise. Chat runs with thinking off and low effort: quick and inexpensive.
+ * Streams Aidra's reply as text chunks. The brains work in shifts: the
+ * strongest one that is up answers; if it fails, the next takes over, carrying
+ * on from where the reply stopped. With no AI connected, or every brain down
+ * before a word was said, Aidra gives the demo reply so the app keeps working.
  */
 export async function* streamReply(req: ReplyRequest): AsyncGenerator<string> {
-  if (!aiConfigured) {
-    const words = demoReply(req.userText, req.assistantName).split(/(\s+)/);
-    for (const w of words) {
-      yield w;
-      await new Promise((r) => setTimeout(r, 18));
-    }
+  const order = shiftOrder(shifts(), health, Date.now());
+  if (order.length === 0) {
+    yield* demoWords(req);
     return;
   }
 
-  const model = modelForJob("conversation", process.env);
   const system = assistantSystemPrompt({
     assistantName: req.assistantName,
     userName: req.userName,
@@ -135,49 +300,88 @@ export async function* streamReply(req: ReplyRequest): AsyncGenerator<string> {
   });
   const messages = toApiMessages(req.history.slice(0, -1), req.userText, contextLine(new Date(), req.timeZone));
 
-  const stream = (await anthropic()).messages.stream({
-    model: wireModel(model),
-    max_tokens: 4000,
-    system,
-    messages,
-    thinking: { type: "between_tools" },
-    output_config: { effort: "low" },
-    cache_control: { type: "ephemeral" },
-  });
-
-  let said = false;
-  let final: Anthropic.Message;
-  try {
-    for await (const event of stream) {
-      if (event.type === "content_block_delta" && event.delta.type === "text_delta") {
-        said = true;
-        yield event.delta.text;
-      }
-    }
-    final = await stream.finalMessage();
-  } catch (error) {
-    // If the AI fails before saying anything (no credit, outage), answer with
-    // the demo reply so the app keeps working; otherwise report the error.
-    if (said) throw error;
-    console.error("AI brain unavailable, using demo reply:", error instanceof Error ? error.message : error);
-    yield demoReply(req.userText, req.assistantName);
-    return;
-  }
-  await recordUsage(req.userId, model, final.usage);
-
-  if (final.stop_reason === "refusal") {
-    // Retry once on the previous Sonnet (thinking on, the default there), as the
-    // API guidance advises when thinking is switched off with between_tools.
-    const fallbackModel = "claude-sonnet-5";
+  let said = "";
+  for (const brain of order) {
+    const continuing = said.length > 0;
+    const input: BrainInput = {
+      system: continuing ? `${system}\n\n${continuationNote(said)}` : system,
+      messages,
+      maxTokens: MAX_TOKENS,
+    };
+    // When carrying on, hold back the first words to drop any repeated opening.
+    let held = continuing ? "" : null;
     try {
-      const retry = await (await anthropic()).messages.create({
-        model: wireModel(fallbackModel),
-        max_tokens: 4000,
-        system,
-        messages,
+      const run = runBrain(brain, input);
+      let result: BrainResult;
+      for (;;) {
+        const step = await run.next();
+        if (step.done) {
+          result = step.value;
+          break;
+        }
+        if (held !== null) {
+          held += step.value;
+          if (held.length < 100) continue;
+          const text = joinContinuation(said, held);
+          held = null;
+          said += text;
+          yield text;
+          continue;
+        }
+        said += step.value;
+        yield step.value;
+      }
+      if (held) {
+        const text = joinContinuation(said, held);
+        said += text;
+        yield text;
+      }
+      delete health[brain.id];
+      await recordUsage(req.userId, result.model, result.usage).catch((e) => console.error("Could not record AI usage:", e));
+      if (result.refused) yield* afterRefusal(req, input, said);
+      return;
+    } catch (error) {
+      health[brain.id] = Date.now();
+      console.error(`AI shift "${brain.label}" failed, handing over:`, error instanceof Error ? error.message : error);
+    }
+  }
+
+  // Every brain failed.
+  if (said.length === 0) yield* demoWords(req);
+  else yield "\n\n(I lost my connection there. Please ask me again.)";
+}
+
+async function* demoWords(req: ReplyRequest): AsyncGenerator<string> {
+  const words = demoReply(req.userText, req.assistantName).split(/(\s+)/);
+  for (const w of words) {
+    yield w;
+    await new Promise((r) => setTimeout(r, 18));
+  }
+}
+
+/**
+ * Claude declined. Retry once on the previous Sonnet (thinking on, its
+ * default), as the API guidance advises when thinking is off; otherwise say so.
+ */
+async function* afterRefusal(req: ReplyRequest, input: BrainInput, said: string): AsyncGenerator<string> {
+  const gateway = !process.env.ANTHROPIC_API_KEY;
+  const model = gateway ? gatewayModelId("claude-sonnet-5") : "claude-sonnet-5";
+  if (said.trim().length === 0) {
+    try {
+      const client = gateway
+        ? new Anthropic({ authToken: await gatewayToken(), baseURL: GATEWAY_URL })
+        : (directClient ??= new Anthropic());
+      const retry = await client.messages.create({
+        model,
+        max_tokens: input.maxTokens,
+        system: input.system,
+        messages: input.messages,
         output_config: { effort: "low" },
       });
-      await recordUsage(req.userId, fallbackModel, retry.usage);
+      await recordUsage(req.userId, gateway ? "anthropic/claude-sonnet-5.5" : "claude-sonnet-5-5", {
+        inputTokens: retry.usage.input_tokens,
+        outputTokens: retry.usage.output_tokens,
+      }).catch(() => {});
       if (retry.stop_reason !== "refusal") {
         for (const block of retry.content) if (block.type === "text") yield block.text;
         return;
@@ -185,44 +389,70 @@ export async function* streamReply(req: ReplyRequest): AsyncGenerator<string> {
     } catch {
       // fall through to the polite message below
     }
-    yield "\n\nI can\u2019t help with that one. Is there something else I can do?";
   }
+  yield "\n\nI can\u2019t help with that one. Is there something else I can do?";
 }
 
-let lastCheck: { at: number; result: { mode: BrainMode; working: boolean; detail: string } } | null = null;
+export interface ShiftStatus {
+  label: string;
+  working: boolean;
+  detail: string;
+}
+
+export interface BrainStatus {
+  mode: BrainMode;
+  working: boolean;
+  detail: string;
+  shifts: ShiftStatus[];
+}
+
+let lastCheck: { at: number; result: BrainStatus } | null = null;
 
 /**
- * A tiny real request to confirm the brain answers (cached for 10 minutes,
- * so it costs a fraction of a cent at most).
+ * A tiny real request to each brain on duty, to confirm it answers (cached for
+ * 10 minutes, so it costs a fraction of a cent at most).
  */
-export async function checkBrain(): Promise<{ mode: BrainMode; working: boolean; detail: string }> {
-  const mode = brainMode();
-  if (mode === "demo") return { mode, working: false, detail: "No AI connected; demo replies." };
+export async function checkBrain(): Promise<BrainStatus> {
+  const all = shifts();
+  if (all.length === 0) return { mode: "demo", working: false, detail: "No AI connected; demo replies.", shifts: [] };
   if (lastCheck && Date.now() - lastCheck.at < 10 * 60_000) return lastCheck.result;
-  let result: { mode: BrainMode; working: boolean; detail: string };
-  try {
-    const reply = await (await anthropic()).messages.create({
-      model: wireModel(modelForJob("conversation", process.env)),
-      max_tokens: 16,
-      messages: [{ role: "user", content: "Reply with the single word: ready" }],
-      thinking: { type: "between_tools" },
-      output_config: { effort: "low" },
-    });
-    const text = reply.content.map((b) => (b.type === "text" ? b.text : "")).join("").trim();
-    result = { mode, working: true, detail: `Answered: ${text.slice(0, 40)}` };
-  } catch (error) {
-    const status = error instanceof Anthropic.APIError ? error.status : undefined;
-    result = {
-      mode,
-      working: false,
-      detail:
-        status === 402
-          ? "The AI Gateway has no credit on this Vercel account yet."
-          : status === 401 || status === 403
-            ? "The AI Gateway did not accept this deployment's credentials."
-            : `The AI did not answer (${status ?? "network error"}).`,
-    };
-  }
+  const results = await Promise.all(
+    all.map(async (brain): Promise<ShiftStatus> => {
+      try {
+        let text = "";
+        const run = runBrain(brain, {
+          system: "You are a status check.",
+          messages: [{ role: "user", content: "Reply with the single word: ready" }],
+          maxTokens: 200,
+        });
+        let step = await run.next();
+        while (!step.done) {
+          text += step.value;
+          step = await run.next();
+        }
+        return { label: brain.label, working: true, detail: `${step.value.model} answered: ${text.trim().slice(0, 30)}` };
+      } catch (error) {
+        return { label: brain.label, working: false, detail: explain(error) };
+      }
+    }),
+  );
+  const up = results.filter((r) => r.working).length;
+  const result: BrainStatus = {
+    mode: "shifts",
+    working: up > 0,
+    detail: up > 0 ? `${up} of ${results.length} brains answering.` : "No brain answered; demo replies for now.",
+    shifts: results,
+  };
   lastCheck = { at: Date.now(), result };
   return result;
+}
+
+function explain(error: unknown): string {
+  const status =
+    error instanceof Anthropic.APIError ? error.status : error instanceof BrainHttpError ? error.status : undefined;
+  if (status === 402) return "No credit on this account yet.";
+  if (status === 401 || status === 403) return "The service did not accept the key.";
+  if (status === 429) return "Busy (rate limited).";
+  if (error instanceof QuietError || (error instanceof Error && error.name === "AbortError")) return "No answer in time.";
+  return `Did not answer (${status ?? (error instanceof Error ? error.message.slice(0, 80) : "network error")}).`;
 }

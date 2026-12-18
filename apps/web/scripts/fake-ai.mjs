@@ -1,0 +1,77 @@
+// A small stand-in for the AI services (Claude through the AI Gateway, the
+// Gateway's backup models, OpenRouter), for local tests of the brain shifts.
+// Usage: node scripts/fake-ai.mjs 4466
+// POST /__mode {claude, backup, openrouter}: each "ok", "down", "cut" (stops
+// halfway through) or "auth" (refuses the key). GET /__log lists the calls.
+import http from "node:http";
+
+const port = Number(process.argv[2] ?? 4466);
+let mode = { claude: "ok", backup: "ok", openrouter: "ok" };
+let log = [];
+
+const CLAUDE_REPLY = ["Your 3pm with Ada ", "is moved to Thursday ", "at 10:00, and I told her."];
+const BACKUP_REPLY = ["is moved to Thursday ", "at 10:00, and I told her."];
+
+const json = (res, status, body) => {
+  res.writeHead(status, { "content-type": "application/json" });
+  res.end(JSON.stringify(body));
+};
+const sse = (res) => res.writeHead(200, { "content-type": "text/event-stream" });
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+http
+  .createServer(async (req, res) => {
+    let body = "";
+    for await (const chunk of req) body += chunk;
+    const data = body ? JSON.parse(body) : {};
+    const url = new URL(req.url, `http://localhost:${port}`);
+    if (url.pathname === "/__mode") {
+      mode = { ...mode, ...data };
+      log = [];
+      return json(res, 200, mode);
+    }
+    if (url.pathname === "/__log") return json(res, 200, log);
+
+    if (url.pathname === "/v1/messages") {
+      log.push({ service: "claude", model: data.model, continuing: String(data.system).includes("<reply_so_far>") });
+      if (mode.claude === "auth") return json(res, 401, { type: "error", error: { type: "authentication_error", message: "bad key" } });
+      if (mode.claude === "down") return json(res, 529, { type: "error", error: { type: "overloaded_error", message: "Overloaded" } });
+      sse(res);
+      const send = (event, payload) => res.write(`event: ${event}\ndata: ${JSON.stringify({ type: event, ...payload })}\n\n`);
+      send("message_start", { message: { id: "msg_1", type: "message", role: "assistant", model: data.model, content: [], stop_reason: null, usage: { input_tokens: 50, output_tokens: 0 } } });
+      send("content_block_start", { index: 0, content_block: { type: "text", text: "" } });
+      const parts = data.max_tokens <= 200 ? ["ready"] : CLAUDE_REPLY;
+      for (const [i, text] of parts.entries()) {
+        if (mode.claude === "cut" && i === 1) {
+          await wait(30);
+          return res.destroy(); // the connection drops halfway
+        }
+        send("content_block_delta", { index: 0, delta: { type: "text_delta", text } });
+        await wait(10);
+      }
+      send("content_block_stop", { index: 0 });
+      send("message_delta", { delta: { stop_reason: "end_turn" }, usage: { output_tokens: 20 } });
+      send("message_stop", {});
+      return res.end();
+    }
+
+    const chat = url.pathname.match(/^\/(v1|openrouter)\/chat\/completions$/);
+    if (chat) {
+      const service = chat[1] === "v1" ? "backup" : "openrouter";
+      const continuing = data.messages[0].content.includes("<reply_so_far>");
+      log.push({ service, model: data.model, models: data.models, continuing });
+      if (mode[service] === "auth") return json(res, 401, { error: { message: "bad key" } });
+      if (mode[service] === "down") return json(res, 503, { error: { message: "down" } });
+      sse(res);
+      const parts = data.max_tokens <= 200 ? ["ready"] : continuing ? BACKUP_REPLY : ["Here is a full answer from the backup."];
+      for (const text of parts) {
+        res.write(`data: ${JSON.stringify({ model: data.model, choices: [{ delta: { content: text } }] })}\n\n`);
+        await wait(10);
+      }
+      res.write(`data: ${JSON.stringify({ model: data.model, choices: [], usage: { prompt_tokens: 60, completion_tokens: 12 } })}\n\n`);
+      res.write("data: [DONE]\n\n");
+      return res.end();
+    }
+    json(res, 404, { error: { message: "not found" } });
+  })
+  .listen(port, () => console.log(`fake AI on ${port}`));

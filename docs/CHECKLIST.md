@@ -71,6 +71,7 @@ The ground everything else stands on: accounts, brand, screens, code, sign-in, a
 - [x] Phone app: Today, Talk to Aidra, tab bar with the centre mic (sample data)
 - [ ] Automatic checks on every push: type errors, tests, builds (added; confirm the first run passes on GitHub)
 - [x] Web app deploys to Vercel on every push (free plan): https://aidra-one.vercel.app
+- [x] Expo account created (username MR_MORNINGSTAR); the app gets linked to it with an access token when cloud builds and push notifications start
 - [ ] Phone app builds for iPhone (TestFlight) and Android (internal testing) — needs the Apple ($99) and Google ($25) accounts; until then, test on your own phone with the free Expo Go app
 - [x] Database schema and first migration: users, devices, connected accounts, sync events, tasks, reminders, approvals, activity log, memory, writing style, AI usage
 - [x] Neon database "aidra" created (free plan, US East) and the first migration applied: all 11 tables live
@@ -95,6 +96,7 @@ The ground everything else stands on: accounts, brand, screens, code, sign-in, a
 - [x] Unused `connected_accounts` table and the test account removed (with your OK)
 - [x] Main device ("headquarters"): you choose it on the You page (web or phone); until then Aidra picks your phone automatically. Phone-only actions (calls, alarms, texts from your number) will run there; every other device stays in sync
 - [x] Create an account with email: full name, email, optional phone, password (typed twice); sign in with email on any device
+- [x] Shorter Google sign-in: Aidra asks Google only to "choose an account" (Google's Allow screen appears the first time only), and calendar access is asked for in the same trip, so a new user is connected in one go
 - [ ] Email verification and "forgot password" (needs an email sender with Aidra's own domain; domain costs about $10–$15 a year)
 
 **Done when:** you sign in on your laptop and phone, and both show the same account.
@@ -107,7 +109,9 @@ The ground everything else stands on: accounts, brand, screens, code, sign-in, a
 - [x] Plan card: Aidra lists the steps and marks each done, needs you, or waiting for a connection
 - [x] A conversation started on one device continues on the others (saved as sync changes)
 - [x] AI brain wired in: Claude Sonnet 5.5, low effort, cached instructions, cost recorded per reply
-- [x] Until an Anthropic key is added, the brain runs through Vercel's AI Gateway (same Claude model, signed in with the deployment's own credentials, no key needed). If the Gateway has no credit, Aidra falls back to demo replies. Check it at /api/brain
+- [x] Until an Anthropic key is added, the brain runs through Vercel's AI Gateway with its own key (created 18 Dec, expires mid-March 2027; renew before then). Check it at /api/brain
+- [x] Brains in shifts: Claude Sonnet 5.5 first, then backups from other companies (OpenAI GPT-5.6 Terra, Google Gemini 3.5 Flash, DeepSeek V4 Pro, Claude Haiku 5.5), then OpenRouter if its key is added. If one fails, the next takes over and finishes a cut-off reply; a failed brain rests 60 seconds, then the stronger one takes over again. No backup costs more than Sonnet 5.5. If all fail, demo reply
+- [ ] OpenRouter key added in Vercel as `OPENROUTER_API_KEY` (optional extra shift; you create the key at openrouter.ai)
 - [x] Settings: the assistant's name is used in replies
 - [x] Phone: type to Aidra, plan cards, replies read aloud with the phone's voice; same conversation as your other devices
 - [ ] Phone: speak to Aidra (needs a development build of the app)
@@ -116,7 +120,7 @@ The ground everything else stands on: accounts, brand, screens, code, sign-in, a
 
 **Done when:** you can ask Aidra something by voice and by text, on web and phone, and get a clear spoken answer.
 
-**Tested:** end-to-end API test, 25 of 25 checks passed (see `docs/TESTING.md`), including 20 simultaneous changes and a change reaching another device in 1.5 seconds; browser test: a card approved on one device disappeared on the other.
+**Tested:** brain shifts test against a fake AI service, 9 of 9 checks (Claude answers; Claude cut off halfway and the backup finished the same sentence; failed brain rests; all down gives a demo reply; OpenRouter covers the Gateway; status lists every shift). End-to-end API test, 25 of 25 checks passed (see `docs/TESTING.md`), including 20 simultaneous changes and a change reaching another device in 1.5 seconds; browser test: a card approved on one device disappeared on the other.
 
 ## Phase 1: MVP, "your day, handled"
 
@@ -131,7 +135,7 @@ The first version people use every day: calendar, inbox, reminders, calls and a 
 - [x] Move and cancel events through the API with the same rule: anything that notifies other people waits for your OK
 - [x] Find a time that suits several people (free/busy; says whose calendar Google won't show)
 - [x] Every change is logged (with what's needed to undo it) and reaches your other devices, which refresh their timeline
-- [ ] Create, move and cancel events by voice or text with Aidra (needs the AI brain switched on: Gateway credit or Anthropic key)
+- [ ] Create, move and cancel events by voice or text with Aidra (brain is now connected; this part comes next)
 - [ ] Back-to-back meetings: suggest buffers (the rule is built and tested; the card comes next)
 - [ ] Protected focus blocks
 - [ ] Phone: real calendar on the Today tab (the phone still shows the sample day)

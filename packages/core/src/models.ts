@@ -1,3 +1,5 @@
+import { BACKUP_PRICE_PER_MTOK } from "./brains";
+
 /**
  * Which Claude model does which job, and what it costs.
  *
@@ -55,7 +57,7 @@ export interface TokenUsage {
 
 /** Cost of one call in US dollars. Unknown models cost NaN, so they get noticed. */
 export function costOf(model: string, usage: TokenUsage): number {
-  const price = PRICE_PER_MTOK[model as ModelId];
+  const price = PRICE_PER_MTOK[model as ModelId] ?? BACKUP_PRICE_PER_MTOK[model];
   if (!price) return Number.NaN;
   const cacheRead = usage.cacheReadTokens ?? 0;
   return (

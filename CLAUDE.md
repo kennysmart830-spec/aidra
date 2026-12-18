@@ -21,7 +21,7 @@
 
 - Web: Next.js on Vercel. Phone: Expo (React Native). One repo, shared TypeScript code.
 - Database: Neon Postgres. Scheduled jobs: a job queue (Inngest or Trigger.dev).
-- AI: Claude API with tool use. Model per job lives in `packages/core/src/models.ts`: Claude Sonnet 5.5 for conversation, planning and drafts; Claude Haiku 5.5 for triage, summaries and extraction (owner's decision, to fit the subscription price). Track AI cost per user in `ai_usage`. No visible usage limits for users.
+- AI: Claude API with tool use. Model per job lives in `packages/core/src/models.ts`: Claude Sonnet 5.5 for conversation, planning and drafts; Claude Haiku 5.5 for triage, summaries and extraction (owner's decision, to fit the subscription price). Track AI cost per user in `ai_usage`. No visible usage limits for users. Brains work in shifts (`packages/core/src/brains.ts`): Claude first, then cheaper-or-equal backups from other companies, then OpenRouter; the next takes over and finishes a cut-off reply.
 - Integrations: Google Calendar and Gmail first; Microsoft Graph (Outlook) in Phase 2.
 - Secrets only in environment settings, never in code. Encrypt stored OAuth tokens.
 
