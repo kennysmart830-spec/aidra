@@ -102,7 +102,7 @@ The ground everything else stands on: accounts, brand, screens, code, sign-in, a
 - [x] A conversation started on one device continues on the others (saved as sync changes)
 - [x] AI brain wired in: Claude Sonnet 5.5, thinking off, low effort, cached instructions, cost recorded per reply; retries once on the previous Sonnet if a request is declined. **Runs in demo mode until an Anthropic API key is added (needs funding).**
 - [x] Settings: the assistant's name is used in replies
-- [ ] Phone: type to Aidra and hear replies (next step)
+- [x] Phone: type to Aidra, plan cards, replies read aloud with the phone's voice; same conversation as your other devices
 - [ ] Phone: speak to Aidra (needs a development build of the app)
 - [ ] Aidra's own voices (4–6 to choose from) and your cloned voice (needs a voice provider; funding)
 - [ ] Voice recognition so Aidra answers only your voice (needs a provider; funding)
