@@ -78,7 +78,7 @@ The ground everything else stands on: accounts, brand, screens, code, sign-in, a
 ### 0.5 Sign-in and account
 
 - [x] Sign-in built on our own server and database (Better Auth); Google tokens encrypted at rest
-- [ ] Google sign-in switched on: waiting for you to create the Google Cloud client (guide: `docs/setup/google-cloud.md`)
+- [x] Google sign-in switched on (Google Cloud client created, keys in Vercel, live sign-in page shows "Continue with Google"); first real sign-in to be tested by you
 - [x] Web: sign-in page; Today shows your name when signed in
 - [x] Phone: sign in with Google built (opens the browser, returns to the app; session kept in the phone's secure storage); to test once Google sign-in is switched on
 - [x] Live sync on the web: each device catches up, then listens; changes reach other devices within about 2 seconds
@@ -88,7 +88,7 @@ The ground everything else stands on: accounts, brand, screens, code, sign-in, a
 - [x] Devices list on the You page: this device marked; make a device quiet; sign out a lost device remotely
 - [ ] Notifications reach every signed-in device (phone push through Expo, free; web push)
 - [x] Download my data (JSON) and delete my account
-- [ ] Time zone and sleep hours editable on the You page
+- [x] Settings on the You page (web): time zone, sleep hours, the assistant's name; the first device sets the time zone automatically
 - [ ] Remove the unused `connected_accounts` table (migration 0002 is ready; waiting for your OK because it deletes a table)
 
 **Done when:** you sign in on your laptop and phone, and both show the same account.

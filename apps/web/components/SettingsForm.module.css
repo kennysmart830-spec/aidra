@@ -1,0 +1,86 @@
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.field label,
+.fieldset legend {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.field input,
+.field select {
+  height: 44px;
+  padding: 0 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border-strong);
+  background: var(--card);
+  color: var(--ink);
+  font: 400 15px var(--font-ui), system-ui, sans-serif;
+  max-width: 360px;
+}
+
+.fieldset {
+  border: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.hint {
+  margin: 0;
+  font-size: 14px;
+  color: var(--ink-muted);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+}
+
+.link {
+  min-height: 44px;
+  border: none;
+  background: transparent;
+  color: var(--evergreen);
+  font-size: 14px;
+  font-weight: 600;
+  padding: 0;
+}
+
+.save {
+  height: 44px;
+  padding: 0 20px;
+  border-radius: 22px;
+  border: none;
+  background: var(--evergreen);
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.save:hover {
+  background: var(--evergreen-pressed);
+}
+
+.ok {
+  font-size: 14px;
+  color: var(--evergreen);
+}
+
+.error {
+  font-size: 14px;
+  color: #b42318;
+}

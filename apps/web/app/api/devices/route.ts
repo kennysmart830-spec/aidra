@@ -1,6 +1,7 @@
 import { parseDeviceRegistration } from "@aidra/core";
 import { and, desc, eq, isNull } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
+import { isValidTimeZone } from "@/lib/profile";
 import { requireSession } from "@/lib/session";
 
 const { devices } = schema;
@@ -41,6 +42,15 @@ export async function POST(request: Request) {
   if (!parsed.ok) return Response.json({ error: parsed.error }, { status: 400 });
   const { name, platform, pushToken } = parsed.value;
   const now = new Date();
+
+  // New accounts start on UTC; the first device that reports a time zone sets it.
+  const timeZone = typeof body?.timeZone === "string" ? body.timeZone : null;
+  if (timeZone && timeZone !== "UTC" && isValidTimeZone(timeZone)) {
+    await db
+      .update(schema.users)
+      .set({ timeZone })
+      .where(and(eq(schema.users.id, session.user.id), eq(schema.users.timeZone, "UTC")));
+  }
 
   const existingId = typeof body?.id === "string" && /^[0-9a-f-]{36}$/i.test(body.id) ? body.id : null;
   if (existingId) {

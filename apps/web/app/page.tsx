@@ -5,6 +5,7 @@ import { Sidebar } from "@/components/Sidebar";
 import { SyncProvider, SyncStatus } from "@/components/SyncProvider";
 import { Timeline } from "@/components/Timeline";
 import { greetingFor, longDate } from "@/lib/greeting";
+import { getProfile } from "@/lib/profile";
 import { currentSession } from "@/lib/session";
 import styles from "./today.module.css";
 
@@ -16,7 +17,8 @@ export const dynamic = "force-dynamic";
 export default async function TodayPage() {
   const session = await currentSession();
   const now = new Date();
-  const timeZone = demoUser.timeZone;
+  const profile = session ? await getProfile(session.user.id) : null;
+  const timeZone = profile?.timeZone ?? demoUser.timeZone;
   const firstName = session?.user.name?.split(" ")[0] || demoUser.name;
 
   const page = (

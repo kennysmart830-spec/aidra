@@ -78,6 +78,7 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
           id: stored,
           name: Platform.OS === "ios" ? "Aidra on iPhone" : "Aidra on Android",
           platform: Platform.OS === "ios" ? "ios" : "android",
+          timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
         }),
       });
       if (res.ok) {

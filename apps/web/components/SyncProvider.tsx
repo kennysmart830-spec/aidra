@@ -61,7 +61,12 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
       const res = await fetch("/api/devices", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ id: stored, name: deviceNameFromUserAgent(navigator.userAgent), platform: "web" }),
+        body: JSON.stringify({
+          id: stored,
+          name: deviceNameFromUserAgent(navigator.userAgent),
+          platform: "web",
+          timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        }),
       });
       if (!res.ok) {
         setStatus("offline");

@@ -1,8 +1,10 @@
 import { redirect } from "next/navigation";
 import { AccountActions } from "@/components/AccountActions";
 import { DevicesList } from "@/components/DevicesList";
+import { SettingsForm } from "@/components/SettingsForm";
 import { Sidebar } from "@/components/Sidebar";
 import { SyncProvider, SyncStatus } from "@/components/SyncProvider";
+import { getProfile } from "@/lib/profile";
 import { currentSession } from "@/lib/session";
 import styles from "./you.module.css";
 
@@ -13,6 +15,7 @@ export default async function YouPage() {
   const session = await currentSession();
   if (!session) redirect("/sign-in");
   const { user } = session;
+  const profile = await getProfile(user.id);
 
   return (
     <SyncProvider>
@@ -38,6 +41,20 @@ export default async function YouPage() {
                 <dd>{user.email}</dd>
               </div>
             </dl>
+          </section>
+
+          <section className={styles.card} aria-labelledby="settings-heading">
+            <h2 id="settings-heading" className={styles.heading}>
+              Settings
+            </h2>
+            <SettingsForm
+              initial={{
+                timeZone: profile?.timeZone ?? "UTC",
+                sleepHour: profile?.sleepHour ?? 23,
+                wakeHour: profile?.wakeHour ?? 7,
+                assistantName: profile?.assistantName ?? "Aidra",
+              }}
+            />
           </section>
 
           <section className={styles.card} aria-labelledby="devices-heading">
