@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
-import { GoogleSignInButton } from "@/components/GoogleSignInButton";
+import { AuthCard } from "@/components/AuthCard";
+import { Logo, LogoMark } from "@/components/Logo";
 import { googleSignInConfigured } from "@/lib/auth";
 import { currentSession } from "@/lib/session";
 import styles from "./sign-in.module.css";
@@ -7,35 +8,56 @@ import styles from "./sign-in.module.css";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Sign in · Aidra" };
 
-export default async function SignInPage() {
+const PROMISES = [
+  { title: "Your day, planned", line: "Calendar, inbox and reminders handled in one place." },
+  { title: "Writes like you", line: "Drafts in your voice, and learns from every edit." },
+  { title: "Never acts alone", line: "Anything important waits for your OK." },
+];
+
+export default async function SignInPage({ searchParams }: { searchParams: Promise<{ mode?: string }> }) {
   if (await currentSession()) redirect("/");
+  const { mode } = await searchParams;
 
   return (
-    <main className={styles.page}>
-      <div className={styles.card}>
-        <div className={styles.brand}>
-          <span className={styles.mark} aria-hidden="true">
-            a
-          </span>
-          <span className={styles.name}>Aidra</span>
+    <div className={styles.page}>
+      <section className={styles.brand} aria-label="About Aidra">
+        <Logo size={40} onDark />
+        <div className={styles.brandBody}>
+        <div className={styles.markWrap} aria-hidden="true">
+          <span className={styles.ring} />
+          <LogoMark size={128} />
         </div>
-        <h1 className={styles.title}>Your day, handled.</h1>
-        <p className={styles.lead}>
-          Your executive assistant, always on. Sign in once and Aidra stays in step on every phone and computer you use.
-        </p>
+        <div className={styles.copy}>
+          <h1 className={styles.title}>Your day, handled.</h1>
+          <p className={styles.lead}>An executive assistant on every device you own, always on, always yours.</p>
+          <ul className={styles.promises}>
+            {PROMISES.map((p) => (
+              <li key={p.title}>
+                <span className={styles.check} aria-hidden="true">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M5 12l5 5 9-10" />
+                  </svg>
+                </span>
+                <span>
+                  <strong>{p.title}.</strong> {p.line}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+        </div>
+        <p className={styles.footnote}>We never train AI on your data.</p>
+      </section>
 
-        {googleSignInConfigured ? (
-          <GoogleSignInButton />
-        ) : (
-          <p className={styles.notice} role="note">
-            Google sign-in is being set up. Until it is ready, you can explore the demo.
-          </p>
-        )}
-        <a className={styles.secondary} href="/">
+      <main className={styles.formSide}>
+        <div className={styles.mobileLogo}>
+          <Logo size={36} />
+        </div>
+        <AuthCard googleEnabled={googleSignInConfigured} initialMode={mode === "create" ? "create" : "sign-in"} />
+        <a className={styles.demo} href="/">
           Explore the demo first
         </a>
-        <p className={styles.small}>We never train AI on your data. Aidra asks before anything important.</p>
-      </div>
-    </main>
+      </main>
+    </div>
   );
 }

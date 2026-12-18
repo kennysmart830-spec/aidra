@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Switch, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { AuthForm } from "../../components/AuthForm";
 import { api, authClient } from "../../lib/auth";
 import { useSync } from "../../lib/sync";
 import { colors, font, minTouchTarget, radii } from "../../theme";
@@ -40,12 +41,6 @@ export default function YouScreen() {
   useEffect(() => {
     if (session && deviceId) void load();
   }, [session, deviceId, load]);
-
-  async function signIn() {
-    setError(null);
-    const result = await authClient.signIn.social({ provider: "google", callbackURL: "/you" });
-    if (result.error) setError("Sign-in didn’t work. Google sign-in may not be switched on yet.");
-  }
 
   async function setQuiet(device: Device, quiet: boolean) {
     setDevices((list) => list?.map((d) => (d.id === device.id ? { ...d, quiet } : d)) ?? null);
@@ -117,18 +112,9 @@ export default function YouScreen() {
   if (!session) {
     return (
       <SafeAreaView style={styles.screen} edges={["top"]}>
-        <View style={styles.signedOut}>
-          <Text accessibilityRole="header" style={styles.title}>
-            You
-          </Text>
-          <Text style={styles.lead}>
-            Sign in once and Aidra stays in step on every phone and computer you use.
-          </Text>
-          <Pressable accessibilityRole="button" onPress={signIn} style={styles.primary}>
-            <Text style={styles.primaryText}>Continue with Google</Text>
-          </Pressable>
-          {error ? <Text style={styles.error}>{error}</Text> : null}
-        </View>
+        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+          <AuthForm />
+        </ScrollView>
       </SafeAreaView>
     );
   }
@@ -166,12 +152,14 @@ export default function YouScreen() {
                     {device.name}
                     {device.current ? "  ·  This phone" : ""}
                   </Text>
-                  {device.main ? <Text style={styles.mainBadge}>Main device</Text> : null}
+                  {device.main ? (
+                    <Text style={styles.mainBadge}>{device.mainChosen ? "Main device" : "Main device · automatic"}</Text>
+                  ) : null}
                   <Text style={styles.meta}>{lastSeen(device.lastSeenAt)}</Text>
                 </View>
-                {!device.main || !device.mainChosen ? (
+                {!device.main ? (
                   <Pressable accessibilityRole="button" onPress={() => makeMain(device)} style={styles.linkButton}>
-                    <Text style={styles.linkText}>{device.main ? "Keep as main" : "Make main"}</Text>
+                    <Text style={styles.linkText}>Make main</Text>
                   </Pressable>
                 ) : null}
                 <View style={styles.quiet}>

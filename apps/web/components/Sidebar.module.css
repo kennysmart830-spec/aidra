@@ -15,26 +15,7 @@
   padding: 0 8px;
 }
 
-.mark {
-  width: 34px;
-  height: 34px;
-  border-radius: 17px;
-  background: var(--evergreen);
-  color: var(--paper);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-family: var(--font-display), Georgia, serif;
-  font-size: 19px;
-  font-weight: 500;
-  line-height: 1;
-}
 
-.name {
-  font-family: var(--font-display), Georgia, serif;
-  font-size: 22px;
-  font-weight: 500;
-}
 
 .list {
   list-style: none;

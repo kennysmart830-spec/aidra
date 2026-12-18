@@ -104,19 +104,18 @@ export function DevicesList() {
               <span className={styles.name}>
                 {device.name}
                 {device.main ? (
-                  <span className={styles.mainBadge} title={device.mainChosen ? "Chosen by you" : "Picked automatically"}>
-                    Main device
-                  </span>
+                  <span className={styles.mainBadge}>Main device</span>
                 ) : null}
                 {device.current ? <span className={styles.badge}>This device</span> : null}
               </span>
               <span className={styles.meta}>
                 {PLATFORM_LABEL[device.platform]} · {lastSeen(device.lastSeenAt)}
+                {device.main && !device.mainChosen ? " · picked automatically" : ""}
               </span>
             </div>
-            {!device.main || !device.mainChosen ? (
+            {!device.main ? (
               <button type="button" className={styles.makeMain} onClick={() => makeMain(device)}>
-                {device.main ? "Keep as main" : "Make main device"}
+                Make main device
               </button>
             ) : null}
             <label className={styles.quiet}>

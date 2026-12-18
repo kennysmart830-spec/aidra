@@ -30,6 +30,35 @@ export const auth = betterAuth({
   account: {
     // Google tokens are encrypted before they are stored.
     encryptOAuthTokens: true,
+    // Linking a Google account into an existing email account requires that
+    // email to be verified first (Better Auth's default), so nobody can
+    // pre-register someone else's address and take over their account.
+  },
+  // Create an account with name, email, password and (optional) phone.
+  // Email verification and password reset need an email sender with our own
+  // domain; they come once that is set up.
+  emailAndPassword: {
+    enabled: true,
+    minPasswordLength: 8,
+    maxPasswordLength: 128,
+    autoSignIn: true,
+    requireEmailVerification: false,
+  },
+  user: {
+    additionalFields: {
+      phone: { type: "string", required: false, input: true },
+    },
+  },
+  databaseHooks: {
+    user: {
+      create: {
+        before: async (user) => {
+          const phone = normalizePhone((user as { phone?: unknown }).phone);
+          if (phone === false) return false; // invalid phone: refuse the sign-up
+          return { data: { ...user, phone } };
+        },
+      },
+    },
   },
   session: {
     expiresIn: 60 * 60 * 24 * 60, // 60 days
@@ -51,3 +80,11 @@ export const auth = betterAuth({
 });
 
 export type Session = typeof auth.$Infer.Session;
+
+/** Phone numbers: digits with an optional leading +, 7 to 15 digits. Empty is fine. */
+function normalizePhone(value: unknown): string | null | false {
+  if (value === undefined || value === null || value === "") return null;
+  if (typeof value !== "string") return false;
+  const compact = value.replace(/[\s().-]/g, "");
+  return /^\+?\d{7,15}$/.test(compact) ? compact : false;
+}

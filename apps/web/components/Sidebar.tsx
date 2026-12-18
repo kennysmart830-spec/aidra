@@ -1,3 +1,4 @@
+import { Logo } from "./Logo";
 import styles from "./Sidebar.module.css";
 
 type Section = "today" | "inbox" | "tasks" | "activity" | "you";
@@ -22,10 +23,7 @@ export function Sidebar({
   return (
     <nav aria-label="Main" className={styles.sidebar}>
       <div className={styles.brand}>
-        <span className={styles.mark} aria-hidden="true">
-          a
-        </span>
-        <span className={styles.name}>Aidra</span>
+        <Logo size={34} href="/" />
       </div>
       <ul className={styles.list}>
         {SECTIONS.map((s) => (

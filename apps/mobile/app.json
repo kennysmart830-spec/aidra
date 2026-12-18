@@ -8,7 +8,8 @@
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.aidra.app"
+      "bundleIdentifier": "com.aidra.app",
+      "infoPlist": {}
     },
     "android": {
       "adaptiveIcon": {
@@ -29,6 +30,11 @@
       "expo-font",
       "expo-secure-store",
       "expo-web-browser"
-    ]
+    ],
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#F6F4EF"
+    }
   }
 }

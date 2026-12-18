@@ -1,0 +1,32 @@
+.logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+  color: var(--ink);
+}
+
+.wordmark {
+  font-family: var(--font-display), Georgia, serif;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  line-height: 1;
+  color: var(--ink);
+}
+
+/* The i: a dotless ı with the brass dot placed over it. */
+.i {
+  position: relative;
+  display: inline-block;
+}
+
+.dot {
+  position: absolute;
+  left: 50%;
+  top: 0.13em;
+  width: 0.165em;
+  height: 0.165em;
+  border-radius: 50%;
+  background: #c9a15c;
+  transform: translateX(-50%);
+}
