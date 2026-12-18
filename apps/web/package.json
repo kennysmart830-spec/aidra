@@ -14,6 +14,7 @@
     "@anthropic-ai/sdk": "^1.22.0",
     "@better-auth/expo": "^1.7.30",
     "@neondatabase/serverless": "^1.2.2",
+    "@vercel/oidc": "^6.0.4",
     "better-auth": "^1.7.30",
     "drizzle-orm": "^0.45.4",
     "next": "^16.5.0",
