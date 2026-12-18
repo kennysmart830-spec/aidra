@@ -92,3 +92,20 @@
   color: var(--evergreen);
   flex-shrink: 0;
 }
+
+.primary:disabled,
+.secondary:disabled {
+  opacity: 0.7;
+}
+
+.ok {
+  margin: 0;
+  font-size: 14px;
+  color: var(--evergreen);
+}
+
+.error {
+  margin: 0;
+  font-size: 14px;
+  color: #b42318;
+}

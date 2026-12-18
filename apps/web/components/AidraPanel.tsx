@@ -2,6 +2,7 @@
 
 import { demoReply, extractPlan, visibleWhileStreaming, type ChatMessageData, type PlanStep } from "@aidra/core";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { LogoMark } from "./Logo";
 import { useSync } from "./SyncProvider";
 import styles from "./AidraPanel.module.css";
 
@@ -264,9 +265,7 @@ export function AidraPanel({
   return (
     <aside aria-label={assistantName} className={styles.panel}>
       <div className={styles.header}>
-        <span className={styles.mark} aria-hidden="true">
-          {assistantName.slice(0, 1).toLowerCase()}
-        </span>
+        <LogoMark size={32} />
         <span className={styles.name}>{assistantName}</span>
         <span className={styles.headerActions}>
           <label className={styles.toggle}>

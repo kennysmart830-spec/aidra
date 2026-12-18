@@ -1,25 +1,42 @@
-import type { demo } from "@aidra/core";
 import styles from "./Timeline.module.css";
 
-type TimelineItem = demo.TimelineItem;
+export interface TimelineRow {
+  id: string;
+  time: string;
+  title: string;
+  detail: string;
+  highlight?: boolean;
+  past?: boolean;
+  joinUrl?: string;
+}
 
-export function Timeline({ items }: { items: TimelineItem[] }) {
+/** The day's events. "highlight" marks the next one; past events are faded. */
+export function Timeline({ items, label = "Today" }: { items: TimelineRow[]; label?: string }) {
   return (
     <section className={styles.section} aria-labelledby="today-heading">
       <h2 id="today-heading" className={styles.heading}>
-        Today
+        {label}
       </h2>
-      <ol className={styles.list}>
-        {items.map((item) => (
-          <li key={item.id} className={styles.row}>
-            <time className={item.highlight ? `${styles.time} ${styles.next}` : styles.time}>{item.time}</time>
-            <div className={styles.text}>
-              <span className={styles.title}>{item.title}</span>
-              <span className={styles.detail}>{item.detail}</span>
-            </div>
-          </li>
-        ))}
-      </ol>
+      {items.length === 0 ? (
+        <p className={styles.empty}>Nothing on your calendar today. A clear day.</p>
+      ) : (
+        <ol className={styles.list}>
+          {items.map((item) => (
+            <li key={item.id} className={item.past ? `${styles.row} ${styles.past}` : styles.row}>
+              <time className={item.highlight ? `${styles.time} ${styles.next}` : styles.time}>{item.time}</time>
+              <div className={styles.text}>
+                <span className={styles.title}>{item.title}</span>
+                <span className={styles.detail}>{item.detail}</span>
+              </div>
+              {item.joinUrl ? (
+                <a className={styles.join} href={item.joinUrl} target="_blank" rel="noreferrer">
+                  Join
+                </a>
+              ) : null}
+            </li>
+          ))}
+        </ol>
+      )}
     </section>
   );
 }

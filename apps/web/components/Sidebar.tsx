@@ -34,7 +34,7 @@ export function Sidebar({
               aria-current={s.id === active ? "page" : undefined}
             >
               {s.label}
-              {s.id === "inbox" && inboxCount ? (
+              {s.id === "inbox" && inboxCount && !signedIn ? (
                 <span className={styles.count} aria-label={`${inboxCount} unread`}>
                   {inboxCount}
                 </span>

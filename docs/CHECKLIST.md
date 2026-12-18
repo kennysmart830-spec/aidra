@@ -124,14 +124,22 @@ The first version people use every day: calendar, inbox, reminders, calls and a 
 
 ### 1.1 Calendar
 
-- [ ] Connect Google Calendar (read and write)
-- [ ] Today timeline on phone and desktop
-- [ ] Create, move and cancel events by voice or text
-- [ ] Spot clashes and back-to-back meetings; propose fixes
-- [ ] Travel buffers and protected focus blocks
-- [ ] Find a time that suits several people and send the invite
+- [x] Connect Google Calendar: a "Connect Google Calendar" card on Today asks Google for calendar access (works for email accounts too)
+- [x] Today timeline with your real events, in your time zone: next event highlighted, past events faded, Join button for video calls, all-day events
+- [x] Spot clashes; Aidra proposes moving the event you organise to the free time closest to its planned time (once, as a "Needs you" card)
+- [x] Add an event (web "Add to calendar"); private events are added at once, events with guests wait for your approval before invitations go out
+- [x] Move and cancel events through the API with the same rule: anything that notifies other people waits for your OK
+- [x] Find a time that suits several people (free/busy; says whose calendar Google won't show)
+- [x] Every change is logged (with what's needed to undo it) and reaches your other devices, which refresh their timeline
+- [ ] Create, move and cancel events by voice or text with Aidra (needs the AI brain switched on: Gateway credit or Anthropic key)
+- [ ] Back-to-back meetings: suggest buffers (the rule is built and tested; the card comes next)
+- [ ] Protected focus blocks
+- [ ] Phone: real calendar on the Today tab (the phone still shows the sample day)
+- [ ] Undo button in an Activity page
 
 **Done when:** you run a full week of your real calendar through Aidra without opening Google Calendar.
+
+**Tested:** 10 calendar-rule tests; calendar end-to-end test against a fake Google Calendar, 21 of 21 checks (`apps/web/scripts/calendar-e2e.mjs`); browser test of Today: clash card approved, event moved, page refreshed.
 
 ### 1.2 Inbox
 

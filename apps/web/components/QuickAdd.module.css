@@ -1,0 +1,89 @@
+.open {
+  align-self: flex-start;
+  height: 40px;
+  padding: 0 16px;
+  border-radius: 20px;
+  border: 1px dashed var(--border-strong);
+  background: transparent;
+  color: var(--evergreen);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.form {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: flex-end;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1 1 120px;
+}
+
+.field label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.optional {
+  font-weight: 400;
+  color: var(--ink-muted);
+}
+
+.field input,
+.field select {
+  height: 42px;
+  padding: 0 10px;
+  border-radius: 10px;
+  border: 1px solid var(--border-strong);
+  background: var(--card);
+  color: var(--ink);
+  font: 400 14px var(--font-ui), system-ui, sans-serif;
+}
+
+.submit {
+  height: 42px;
+  padding: 0 20px;
+  border-radius: 21px;
+  border: none;
+  background: var(--evergreen);
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.cancel {
+  height: 42px;
+  padding: 0 14px;
+  border: none;
+  background: transparent;
+  color: var(--ink-secondary);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.ok {
+  margin: 0;
+  font-size: 14px;
+  color: var(--evergreen);
+}
+
+.error {
+  margin: 0;
+  font-size: 14px;
+  color: #b42318;
+}

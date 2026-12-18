@@ -37,3 +37,26 @@ node scripts/api-e2e.mjs
 ```
 
 The last line prints `ALL PASSED` or the number of failures.
+
+## Calendar end-to-end test (fake Google Calendar)
+
+Uses the same local database. A fake Google Calendar stands in for Google, so no real calendar is touched.
+The test switch (`AIDRA_TEST_GOOGLE_API`, `AIDRA_TEST_GOOGLE_TOKEN`) only works against a local database.
+
+```bash
+psql -h 127.0.0.1 -p 5433 -U postgres -d aidra_test -c "
+  insert into users (id, email, name, time_zone) values
+    ('33333333-3333-4333-8333-333333333333','me@example.com','Cal Tester','Europe/London'),
+    ('44444444-4444-4444-8444-444444444444','nocal@example.com','No Calendar','Europe/London');
+  insert into sessions (user_id, token, expires_at) values
+    ('33333333-3333-4333-8333-333333333333','cal-test-token', now() + interval '1 hour'),
+    ('44444444-4444-4444-8444-444444444444','no-cal-token', now() + interval '1 hour');
+  insert into accounts (user_id, account_id, provider_id, scope) values
+    ('33333333-3333-4333-8333-333333333333','g-123','google','https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.freebusy');"
+cd apps/web
+node scripts/fake-google-calendar.mjs 4455 &
+DATABASE_URL=postgresql://postgres@127.0.0.1:5433/aidra_test BETTER_AUTH_SECRET=local-only-secret-1234567890 \
+  BETTER_AUTH_URL=http://localhost:3124 AIDRA_TEST_GOOGLE_API=http://localhost:4455 AIDRA_TEST_GOOGLE_TOKEN=test-google-token \
+  GOOGLE_CLIENT_ID=dummy GOOGLE_CLIENT_SECRET=dummy PORT=3124 pnpm start &
+node scripts/calendar-e2e.mjs
+```
