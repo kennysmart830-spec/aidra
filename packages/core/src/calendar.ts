@@ -1,0 +1,176 @@
+/**
+ * Calendar rules: days in the user's time zone, clashes, back-to-back
+ * meetings and finding free time. Pure functions, shared by server and apps.
+ */
+
+export interface Attendee {
+  email: string;
+  name?: string;
+  self?: boolean;
+  responseStatus?: "needsAction" | "declined" | "tentative" | "accepted";
+}
+
+export interface CalEvent {
+  id: string;
+  title: string;
+  start: Date;
+  end: Date;
+  allDay?: boolean;
+  location?: string;
+  meetingLink?: string;
+  attendees?: Attendee[];
+  /** True when the user organises it (so Aidra may move it, with approval if others are invited). */
+  organizerSelf?: boolean;
+}
+
+export interface Interval {
+  start: Date;
+  end: Date;
+}
+
+/** Minutes the time zone is ahead of UTC at a moment (London in summer: 60; New York in winter: -300). */
+export function timeZoneOffsetMinutes(at: Date, timeZone: string): number {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    hourCycle: "h23",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  }).formatToParts(at);
+  const get = (type: string) => Number(parts.find((p) => p.type === type)?.value);
+  const asUtc = Date.UTC(get("year"), get("month") - 1, get("day"), get("hour"), get("minute"), get("second"));
+  return Math.round((asUtc - Math.floor(at.getTime() / 1000) * 1000) / 60_000);
+}
+
+/** The calendar date (YYYY-MM-DD) of a moment in a time zone. */
+export function localDate(at: Date, timeZone: string): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(at);
+}
+
+/** A wall-clock time on a date in a time zone, as a real moment. */
+export function zonedTime(date: string, hour: number, minute: number, timeZone: string): Date {
+  const [y, m, d] = date.split("-").map(Number) as [number, number, number];
+  const guess = new Date(Date.UTC(y, m - 1, d, hour, minute));
+  // Two passes handle days when the clocks change.
+  const first = new Date(guess.getTime() - timeZoneOffsetMinutes(guess, timeZone) * 60_000);
+  return new Date(guess.getTime() - timeZoneOffsetMinutes(first, timeZone) * 60_000);
+}
+
+/** Start and end of the user's day containing `at`. */
+export function dayBounds(at: Date, timeZone: string): Interval {
+  const date = localDate(at, timeZone);
+  const start = zonedTime(date, 0, 0, timeZone);
+  const [y, m, d] = date.split("-").map(Number) as [number, number, number];
+  const next = new Date(Date.UTC(y, m - 1, d + 1)).toISOString().slice(0, 10);
+  return { start, end: zonedTime(next, 0, 0, timeZone) };
+}
+
+/** "09:30" in the user's time zone. */
+export function clockTime(at: Date, timeZone: string): string {
+  return new Intl.DateTimeFormat("en-GB", { timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(at);
+}
+
+const declinedBySelf = (e: CalEvent) => e.attendees?.some((a) => a.self && a.responseStatus === "declined") ?? false;
+
+/** Events that take up the user's time: timed, not declined. Sorted by start. */
+export function busyEvents(events: readonly CalEvent[]): CalEvent[] {
+  return events
+    .filter((e) => !e.allDay && !declinedBySelf(e) && e.end > e.start)
+    .sort((a, b) => a.start.getTime() - b.start.getTime() || a.end.getTime() - b.end.getTime());
+}
+
+export interface Clash {
+  first: CalEvent;
+  second: CalEvent;
+  overlapMinutes: number;
+}
+
+/** Every pair of events that overlap. */
+export function findClashes(events: readonly CalEvent[]): Clash[] {
+  const list = busyEvents(events);
+  const clashes: Clash[] = [];
+  for (let i = 0; i < list.length; i++) {
+    for (let j = i + 1; j < list.length; j++) {
+      const a = list[i]!;
+      const b = list[j]!;
+      if (b.start >= a.end) break; // sorted by start: nothing later overlaps a
+      const overlap = (Math.min(a.end.getTime(), b.end.getTime()) - b.start.getTime()) / 60_000;
+      if (overlap > 0) clashes.push({ first: a, second: b, overlapMinutes: Math.round(overlap) });
+    }
+  }
+  return clashes;
+}
+
+export interface BackToBack {
+  before: CalEvent;
+  after: CalEvent;
+  gapMinutes: number;
+}
+
+/** Meetings with less than `minGap` minutes between them (no time to breathe, travel or prepare). */
+export function backToBack(events: readonly CalEvent[], minGap = 5): BackToBack[] {
+  const list = busyEvents(events);
+  const out: BackToBack[] = [];
+  for (let i = 0; i + 1 < list.length; i++) {
+    const before = list[i]!;
+    const after = list[i + 1]!;
+    const gap = (after.start.getTime() - before.end.getTime()) / 60_000;
+    if (gap >= 0 && gap < minGap) out.push({ before, after, gapMinutes: Math.round(gap) });
+  }
+  return out;
+}
+
+/** Merges overlapping intervals. */
+export function mergeIntervals(intervals: readonly Interval[]): Interval[] {
+  const sorted = [...intervals].filter((i) => i.end > i.start).sort((a, b) => a.start.getTime() - b.start.getTime());
+  const out: Interval[] = [];
+  for (const i of sorted) {
+    const last = out[out.length - 1];
+    if (last && i.start <= last.end) {
+      if (i.end > last.end) last.end = i.end;
+    } else out.push({ start: new Date(i.start), end: new Date(i.end) });
+  }
+  return out;
+}
+
+/**
+ * Free slots of `minutes` length inside `window`, avoiding everyone's busy
+ * times (pass all attendees' busy intervals together). Slots start on
+ * `stepMinutes` boundaries; at most `limit` are returned, earliest first.
+ */
+export function freeSlots(
+  busy: readonly Interval[],
+  window: Interval,
+  minutes: number,
+  options: { stepMinutes?: number; limit?: number; bufferMinutes?: number } = {},
+): Interval[] {
+  const step = (options.stepMinutes ?? 15) * 60_000;
+  const length = minutes * 60_000;
+  const buffer = (options.bufferMinutes ?? 0) * 60_000;
+  const limit = options.limit ?? 5;
+  const blocked = mergeIntervals(
+    busy.map((b) => ({ start: new Date(b.start.getTime() - buffer), end: new Date(b.end.getTime() + buffer) })),
+  );
+  const slots: Interval[] = [];
+  let t = Math.ceil(window.start.getTime() / step) * step;
+  while (t + length <= window.end.getTime() && slots.length < limit) {
+    const s = t;
+    const e = t + length;
+    const hit = blocked.find((b) => b.start.getTime() < e && b.end.getTime() > s);
+    if (hit) {
+      t = Math.ceil(hit.end.getTime() / step) * step;
+      continue;
+    }
+    slots.push({ start: new Date(s), end: new Date(e) });
+    t += step;
+  }
+  return slots;
+}
+
+/** True when moving or changing this event affects other people (so it needs approval). */
+export function affectsOthers(event: Pick<CalEvent, "attendees">): boolean {
+  return (event.attendees ?? []).some((a) => !a.self);
+}
