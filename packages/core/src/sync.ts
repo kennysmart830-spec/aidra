@@ -15,6 +15,8 @@ export interface Device {
   platform: Platform;
   /** A quiet device shows updates but makes no sound. */
   quiet: boolean;
+  /** The user's main device ("headquarters"). */
+  isPrimary?: boolean;
   lastSeenAt: Date;
   signedOutAt?: Date | null;
 }
@@ -98,4 +100,31 @@ export function resolveNeedsYou(
   at: Date,
 ): SyncEvent {
   return { seq: nextSeq, entity: "needs_you", entityId, op: "delete", originDeviceId, at };
+}
+
+/** True for a phone: the phone app, or a browser on a phone. */
+export function isPhone(device: Pick<Device, "platform" | "name">): boolean {
+  return device.platform !== "web" || /\b(iPhone|Android)\b/.test(device.name);
+}
+
+/**
+ * The main device ("headquarters"): where phone-only actions run, such as
+ * placing a call, setting an alarm or texting from the user's own number.
+ * Every other device stays in sync and still gets notified.
+ *
+ * Order: the device the user chose, if still signed in; else the phone app;
+ * else a phone browser; else the most recently used device.
+ */
+export function mainDevice(devices: readonly Device[], now: Date): Device | null {
+  const active = activeDevices(devices, now);
+  if (active.length === 0) return null;
+  const chosen = active.find((d) => d.isPrimary);
+  if (chosen) return chosen;
+  const recentFirst = [...active].sort((a, b) => b.lastSeenAt.getTime() - a.lastSeenAt.getTime());
+  return (
+    recentFirst.find((d) => d.platform !== "web") ??
+    recentFirst.find((d) => isPhone(d)) ??
+    recentFirst[0] ??
+    null
+  );
 }

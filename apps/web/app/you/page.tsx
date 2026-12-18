@@ -62,7 +62,9 @@ export default async function YouPage() {
               Your devices
             </h2>
             <p className={styles.lead}>
-              Aidra stays in sync on every device signed in here. A quiet device shows updates without making a sound.
+              Aidra stays in sync on every device signed in here. Your main device is Aidra’s headquarters: calls,
+              alarms and texts from your own number happen there, and it always gets your alerts. Most people choose
+              their phone. A quiet device shows updates without making a sound.
             </p>
             <DevicesList />
           </section>

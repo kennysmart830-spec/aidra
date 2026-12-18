@@ -1,4 +1,4 @@
-import { parseDeviceRegistration } from "@aidra/core";
+import { mainDevice, parseDeviceRegistration } from "@aidra/core";
 import { and, desc, eq, isNull } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 import { isValidTimeZone } from "@/lib/profile";
@@ -11,6 +11,7 @@ const publicFields = {
   name: devices.name,
   platform: devices.platform,
   quiet: devices.quiet,
+  isPrimary: devices.isPrimary,
   lastSeenAt: devices.lastSeenAt,
   createdAt: devices.createdAt,
   sessionId: devices.sessionId,
@@ -25,8 +26,18 @@ export async function GET() {
     .from(devices)
     .where(and(eq(devices.userId, session.user.id), isNull(devices.signedOutAt)))
     .orderBy(desc(devices.lastSeenAt));
+  const main = mainDevice(
+    rows.map((r) => ({ ...r, userId: session.user.id })),
+    new Date(),
+  );
   return Response.json({
-    devices: rows.map(({ sessionId, ...d }) => ({ ...d, current: sessionId === session.session.id })),
+    devices: rows.map(({ sessionId, ...d }) => ({
+      ...d,
+      current: sessionId === session.session.id,
+      // The main device ("headquarters"): chosen by the user, or picked automatically.
+      main: d.id === main?.id,
+      mainChosen: d.isPrimary,
+    })),
   });
 }
 

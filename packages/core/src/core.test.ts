@@ -7,6 +7,8 @@ import {
   callBackReminderAt,
   costOf,
   emptyState,
+  isPhone,
+  mainDevice,
   mayActAlone,
   missedSince,
   modelForJob,
@@ -143,5 +145,35 @@ describe("catch-up", () => {
     expect(callBackReminderAt(at("2026-12-17T15:00:00Z")).toISOString()).toBe(
       "2026-12-17T14:55:00.000Z",
     );
+  });
+});
+
+describe("main device", () => {
+  const now = new Date("2026-12-18T12:00:00Z");
+  const minutesAgo = (m: number) => new Date(now.getTime() - m * 60_000);
+  const base = { userId: "u", quiet: false };
+  const laptop: Device = { ...base, id: "laptop", name: "Chrome on Windows", platform: "web", lastSeenAt: minutesAgo(1) };
+  const phoneWeb: Device = { ...base, id: "phone-web", name: "Chrome on Android", platform: "web", lastSeenAt: minutesAgo(30) };
+  const phoneApp: Device = { ...base, id: "phone-app", name: "Aidra on iPhone", platform: "ios", lastSeenAt: minutesAgo(60) };
+
+  it("recognises phones", () => {
+    expect(isPhone(laptop)).toBe(false);
+    expect(isPhone(phoneWeb)).toBe(true);
+    expect(isPhone(phoneApp)).toBe(true);
+  });
+
+  it("uses the device the user chose", () => {
+    expect(mainDevice([laptop, phoneApp, { ...phoneWeb, isPrimary: true }], now)?.id).toBe("phone-web");
+  });
+
+  it("otherwise prefers the phone app, then a phone browser, then the latest device", () => {
+    expect(mainDevice([laptop, phoneWeb, phoneApp], now)?.id).toBe("phone-app");
+    expect(mainDevice([laptop, phoneWeb], now)?.id).toBe("phone-web");
+    expect(mainDevice([laptop], now)?.id).toBe("laptop");
+    expect(mainDevice([], now)).toBeNull();
+  });
+
+  it("ignores a chosen device that has signed out", () => {
+    expect(mainDevice([laptop, { ...phoneApp, isPrimary: true, signedOutAt: now }], now)?.id).toBe("laptop");
   });
 });

@@ -12,6 +12,8 @@ interface Device {
   quiet: boolean;
   lastSeenAt: string;
   current: boolean;
+  main: boolean;
+  mainChosen: boolean;
 }
 
 function lastSeen(iso: string): string {
@@ -53,6 +55,16 @@ export default function YouScreen() {
       body: JSON.stringify({ quiet }),
     });
     if (!res.ok) void load();
+  }
+
+  async function makeMain(device: Device) {
+    const res = await api(`/api/devices/${device.id}`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ primary: true }),
+    });
+    if (res.ok) void load();
+    else setError("Couldn’t change your main device.");
   }
 
   function signOutDevice(device: Device) {
@@ -140,7 +152,10 @@ export default function YouScreen() {
 
         <View style={styles.card}>
           <Text style={styles.cardTitle}>Your devices</Text>
-          <Text style={styles.lead}>A quiet device shows updates without making a sound.</Text>
+          <Text style={styles.lead}>
+            Your main device is Aidra’s headquarters: calls, alarms and texts from your number happen there. A quiet
+            device shows updates without making a sound.
+          </Text>
           {devices === null ? (
             <ActivityIndicator color={colors.evergreen} />
           ) : (
@@ -151,8 +166,14 @@ export default function YouScreen() {
                     {device.name}
                     {device.current ? "  ·  This phone" : ""}
                   </Text>
+                  {device.main ? <Text style={styles.mainBadge}>Main device</Text> : null}
                   <Text style={styles.meta}>{lastSeen(device.lastSeenAt)}</Text>
                 </View>
+                {!device.main || !device.mainChosen ? (
+                  <Pressable accessibilityRole="button" onPress={() => makeMain(device)} style={styles.linkButton}>
+                    <Text style={styles.linkText}>{device.main ? "Keep as main" : "Make main"}</Text>
+                  </Pressable>
+                ) : null}
                 <View style={styles.quiet}>
                   <Text style={styles.meta}>Quiet</Text>
                   <Switch
@@ -223,6 +244,22 @@ const styles = StyleSheet.create({
   },
   deviceName: { fontFamily: font.semibold, fontSize: 15, color: colors.ink },
   quiet: { flexDirection: "row", alignItems: "center", gap: 6 },
+  mainBadge: {
+    alignSelf: "flex-start",
+    marginTop: 2,
+    fontFamily: font.semibold,
+    fontSize: 12,
+    color: "#6B4600",
+    backgroundColor: colors.needsYouBg,
+    borderColor: colors.needsYouBorder,
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingHorizontal: 8,
+    paddingVertical: 1,
+    overflow: "hidden",
+  },
+  linkButton: { minHeight: minTouchTarget, justifyContent: "center", paddingHorizontal: 4 },
+  linkText: { fontFamily: font.semibold, fontSize: 14, color: colors.evergreen },
   primary: {
     height: 52,
     borderRadius: 26,

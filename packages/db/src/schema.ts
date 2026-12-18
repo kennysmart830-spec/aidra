@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import {
   bigint,
   boolean,
@@ -22,7 +23,6 @@ const userRef = () =>
     .references(() => users.id, { onDelete: "cascade" });
 
 export const platformEnum = pgEnum("platform", ["ios", "android", "web"]);
-export const providerEnum = pgEnum("provider", ["google", "microsoft"]);
 export const planEnum = pgEnum("plan", ["free", "personal", "executive", "team"]);
 export const taskStatusEnum = pgEnum("task_status", ["open", "done", "cancelled"]);
 export const needsYouStatusEnum = pgEnum("needs_you_status", ["open", "approved", "declined", "expired"]);
@@ -35,6 +35,8 @@ export const users = pgTable("users", {
   name: text("name").notNull().default(""),
   emailVerified: boolean("email_verified").notNull().default(false),
   image: text("image"),
+  /** Optional; used later for texts and call-backs. */
+  phone: text("phone"),
   timeZone: text("time_zone").notNull().default("UTC"),
   plan: planEnum("plan").notNull().default("free"),
   /** The assistant's name as the user chose it (default "Aidra"). */
@@ -65,13 +67,21 @@ export const devices = pgTable(
     /** The sign-in session this device uses; deleting it signs the device out. */
     sessionId: uuid("session_id").references(() => sessions.id, { onDelete: "set null" }),
     quiet: boolean("quiet").notNull().default(false),
+    /**
+     * The user's main device ("headquarters"): phone-only actions such as
+     * calls and alarms run here, and it always rings. One per user.
+     */
+    isPrimary: boolean("is_primary").notNull().default(false),
     /** The last sync event this device has applied. */
     lastSeq: bigint("last_seq", { mode: "number" }).notNull().default(0),
     lastSeenAt: timestamp("last_seen_at", { withTimezone: true }).notNull().defaultNow(),
     signedOutAt: timestamp("signed_out_at", { withTimezone: true }),
     createdAt: createdAt(),
   },
-  (t) => [index("devices_user_idx").on(t.userId)],
+  (t) => [
+    index("devices_user_idx").on(t.userId),
+    uniqueIndex("devices_one_primary_per_user").on(t.userId).where(sql`${t.isPrimary}`),
+  ],
 );
 
 /**
@@ -127,27 +137,6 @@ export const verifications = pgTable("verifications", {
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });
-
-/**
- * Unused: replaced by `accounts` (Better Auth). Kept only until the owner
- * approves deleting the table; then remove this and generate a migration.
- */
-export const connectedAccounts = pgTable(
-  "connected_accounts",
-  {
-    id: id(),
-    userId: userRef(),
-    provider: providerEnum("provider").notNull(),
-    accountEmail: text("account_email").notNull(),
-    scopes: text("scopes").array().notNull(),
-    accessTokenEnc: text("access_token_enc").notNull(),
-    refreshTokenEnc: text("refresh_token_enc"),
-    expiresAt: timestamp("expires_at", { withTimezone: true }),
-    createdAt: createdAt(),
-    updatedAt: updatedAt(),
-  },
-  (t) => [uniqueIndex("connected_accounts_unique").on(t.userId, t.provider, t.accountEmail)],
-);
 
 /**
  * The change log that keeps every device in sync. seq increases by one per user;

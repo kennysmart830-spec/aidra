@@ -10,6 +10,8 @@ interface Device {
   quiet: boolean;
   lastSeenAt: string;
   current: boolean;
+  main: boolean;
+  mainChosen: boolean;
 }
 
 const PLATFORM_LABEL = { ios: "iPhone or iPad", android: "Android", web: "Web" } as const;
@@ -60,6 +62,20 @@ export function DevicesList() {
     setAnnouncement(`${device.name} is now ${quiet ? "quiet" : "allowed to make sounds"}.`);
   }
 
+  async function makeMain(device: Device) {
+    const res = await fetch(`/api/devices/${device.id}`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ primary: true }),
+    });
+    if (!res.ok) {
+      setError("Couldn’t change your main device.");
+      return;
+    }
+    await load();
+    setAnnouncement(`${device.name} is now your main device.`);
+  }
+
   async function signOut(device: Device) {
     if (!window.confirm(`Sign out ${device.name}? It will need to sign in again to use Aidra.`)) return;
     const res = await fetch(`/api/devices/${device.id}`, { method: "DELETE" });
@@ -87,12 +103,22 @@ export function DevicesList() {
             <div className={styles.text}>
               <span className={styles.name}>
                 {device.name}
+                {device.main ? (
+                  <span className={styles.mainBadge} title={device.mainChosen ? "Chosen by you" : "Picked automatically"}>
+                    Main device
+                  </span>
+                ) : null}
                 {device.current ? <span className={styles.badge}>This device</span> : null}
               </span>
               <span className={styles.meta}>
                 {PLATFORM_LABEL[device.platform]} · {lastSeen(device.lastSeenAt)}
               </span>
             </div>
+            {!device.main || !device.mainChosen ? (
+              <button type="button" className={styles.makeMain} onClick={() => makeMain(device)}>
+                {device.main ? "Keep as main" : "Make main device"}
+              </button>
+            ) : null}
             <label className={styles.quiet}>
               <input type="checkbox" checked={device.quiet} onChange={(e) => setQuiet(device, e.target.checked)} />
               Quiet

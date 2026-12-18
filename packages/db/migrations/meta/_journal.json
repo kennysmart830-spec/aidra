@@ -22,6 +22,13 @@
       "when": 1797558574059,
       "tag": "0002_sync_counter",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797565226362,
+      "tag": "0003_main_device_and_cleanup",
+      "breakpoints": true
     }
   ]
 }

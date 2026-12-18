@@ -89,3 +89,23 @@
   font-size: 14px;
   color: #b42318;
 }
+
+.mainBadge {
+  font-size: 12px;
+  font-weight: 600;
+  color: #6b4600;
+  background: var(--needs-bg);
+  border: 1px solid var(--needs-border);
+  border-radius: 999px;
+  padding: 1px 8px;
+}
+
+.makeMain {
+  min-height: 40px;
+  padding: 0 4px;
+  border: none;
+  background: transparent;
+  color: var(--evergreen);
+  font-size: 14px;
+  font-weight: 600;
+}
