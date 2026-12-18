@@ -89,20 +89,27 @@ The ground everything else stands on: accounts, brand, screens, code, sign-in, a
 - [ ] Notifications reach every signed-in device (phone push through Expo, free; web push)
 - [x] Download my data (JSON) and delete my account
 - [x] Settings on the You page (web): time zone, sleep hours, the assistant's name; the first device sets the time zone automatically
-- [ ] Remove the unused `connected_accounts` table (migration 0002 is ready; waiting for your OK because it deletes a table)
+- [ ] Remove the unused `connected_accounts` table (waiting for your OK because it deletes a table)
 
 **Done when:** you sign in on your laptop and phone, and both show the same account.
 
 ### 0.6 Talk to Aidra
 
-- [ ] Type to Aidra, with the reply appearing as it is written
-- [ ] Speak to Aidra, with a live transcript
-- [ ] Aidra answers out loud in the chosen voice
-- [ ] Plan card: Aidra lists the steps before acting
-- [ ] A conversation started on one device continues on the others
-- [ ] Voice recognition so Aidra answers only your voice (PIN or face ID stays the real lock)
+- [x] Type to Aidra on the web, with the reply appearing as it is written
+- [x] Speak to Aidra on the web (Chrome, Edge, Safari), with a live transcript; sends when you stop speaking
+- [x] "Read aloud": Aidra speaks its replies (browser voice for now)
+- [x] Plan card: Aidra lists the steps and marks each done, needs you, or waiting for a connection
+- [x] A conversation started on one device continues on the others (saved as sync changes)
+- [x] AI brain wired in: Claude Sonnet 5.5, thinking off, low effort, cached instructions, cost recorded per reply; retries once on the previous Sonnet if a request is declined. **Runs in demo mode until an Anthropic API key is added (needs funding).**
+- [x] Settings: the assistant's name is used in replies
+- [ ] Phone: type to Aidra and hear replies (next step)
+- [ ] Phone: speak to Aidra (needs a development build of the app)
+- [ ] Aidra's own voices (4–6 to choose from) and your cloned voice (needs a voice provider; funding)
+- [ ] Voice recognition so Aidra answers only your voice (needs a provider; funding)
 
 **Done when:** you can ask Aidra something by voice and by text, on web and phone, and get a clear spoken answer.
+
+**Tested:** end-to-end API test, 25 of 25 checks passed (see `docs/TESTING.md`), including 20 simultaneous changes and a change reaching another device in 1.5 seconds; browser test: a card approved on one device disappeared on the other.
 
 ## Phase 1: MVP, "your day, handled"
 

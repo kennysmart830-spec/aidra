@@ -9,7 +9,7 @@ import { currentSession } from "@/lib/session";
 import styles from "./you.module.css";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "You \u00b7 Aidra" };
+export const metadata = { title: "You · Aidra" };
 
 export default async function YouPage() {
   const session = await currentSession();
@@ -34,7 +34,7 @@ export default async function YouPage() {
             <dl className={styles.facts}>
               <div>
                 <dt>Name</dt>
-                <dd>{user.name || "\u2014"}</dd>
+                <dd>{user.name || "—"}</dd>
               </div>
               <div>
                 <dt>Email</dt>

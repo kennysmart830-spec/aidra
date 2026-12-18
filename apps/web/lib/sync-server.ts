@@ -18,31 +18,28 @@ export interface SyncEventRow {
 
 /**
  * Appends one change to the user's change log with the next seq number.
- * The (user_id, seq) unique index makes two simultaneous writers safe: the
- * loser gets a conflict and retries with the following number.
+ * The number comes from a per-user counter that the database increments
+ * atomically, so simultaneous changes from several devices queue up and get
+ * unique, gap-free numbers in the order they were recorded.
  */
 export async function appendSyncEvent(
   userId: string,
   input: SyncInput,
   originDeviceId: string | null,
 ): Promise<SyncEventRow> {
-  for (let attempt = 0; attempt < 5; attempt++) {
-    try {
-      const result = await db.execute(sql`
-        insert into sync_events (user_id, seq, entity, entity_id, op, data, origin_device_id)
-        select ${userId}, coalesce(max(seq), 0) + 1, ${input.entity}, ${input.entityId}, ${input.op},
-               ${input.data === undefined ? null : JSON.stringify(input.data)}::jsonb, ${originDeviceId}
-        from sync_events where user_id = ${userId}
-        returning seq, entity, entity_id as "entityId", op, data, origin_device_id as "originDeviceId", at
-      `);
-      const row = result.rows[0] as unknown as SyncEventRow | undefined;
-      if (row) return { ...row, seq: Number(row.seq) };
-    } catch (error) {
-      const code = (error as { code?: string }).code;
-      if (code !== "23505") throw error; // not a seq conflict
-    }
-  }
-  throw new Error("Could not record the change; please try again.");
+  const result = await db.execute(sql`
+    with next as (
+      update users set sync_seq = sync_seq + 1 where id = ${userId} returning sync_seq
+    )
+    insert into sync_events (user_id, seq, entity, entity_id, op, data, origin_device_id)
+    select ${userId}, next.sync_seq, ${input.entity}, ${input.entityId}, ${input.op},
+           ${input.data === undefined ? null : JSON.stringify(input.data)}::jsonb, ${originDeviceId}
+    from next
+    returning seq, entity, entity_id as "entityId", op, data, origin_device_id as "originDeviceId", at
+  `);
+  const row = result.rows[0] as unknown as SyncEventRow | undefined;
+  if (!row) throw new Error("Could not record the change: account not found.");
+  return { ...row, seq: Number(row.seq) };
 }
 
 /** Changes after a given seq, oldest first. */

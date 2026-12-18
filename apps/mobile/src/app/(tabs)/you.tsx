@@ -32,7 +32,7 @@ export default function YouScreen() {
   const load = useCallback(async () => {
     const res = await api("/api/devices");
     if (res.ok) setDevices(((await res.json()) as { devices: Device[] }).devices);
-    else setError("Couldn\u2019t load your devices.");
+    else setError("Couldn’t load your devices.");
   }, []);
 
   useEffect(() => {
@@ -42,7 +42,7 @@ export default function YouScreen() {
   async function signIn() {
     setError(null);
     const result = await authClient.signIn.social({ provider: "google", callbackURL: "/you" });
-    if (result.error) setError("Sign-in didn\u2019t work. Google sign-in may not be switched on yet.");
+    if (result.error) setError("Sign-in didn’t work. Google sign-in may not be switched on yet.");
   }
 
   async function setQuiet(device: Device, quiet: boolean) {
@@ -63,7 +63,7 @@ export default function YouScreen() {
         style: "destructive",
         onPress: async () => {
           const res = await api(`/api/devices/${device.id}`, { method: "DELETE" });
-          if (!res.ok) return setError("Couldn\u2019t sign that device out.");
+          if (!res.ok) return setError("Couldn’t sign that device out.");
           if (device.current) await authClient.signOut();
           else setDevices((list) => list?.filter((d) => d.id !== device.id) ?? null);
         },
@@ -86,7 +86,7 @@ export default function YouScreen() {
               headers: { "content-type": "application/json" },
               body: JSON.stringify({ confirm: "DELETE" }),
             });
-            if (!res.ok) return setError("Couldn\u2019t delete your account.");
+            if (!res.ok) return setError("Couldn’t delete your account.");
             await authClient.signOut();
           },
         },
@@ -129,7 +129,7 @@ export default function YouScreen() {
             You
           </Text>
           <Text style={[styles.status, status === "live" && { color: colors.evergreen }]}>
-            {status === "live" ? "In sync" : status === "offline" ? "Offline" : "Connecting\u2026"}
+            {status === "live" ? "In sync" : status === "offline" ? "Offline" : "Connecting…"}
           </Text>
         </View>
 
@@ -149,7 +149,7 @@ export default function YouScreen() {
                 <View style={{ flex: 1, gap: 2 }}>
                   <Text style={styles.deviceName}>
                     {device.name}
-                    {device.current ? "  \u00b7  This phone" : ""}
+                    {device.current ? "  ·  This phone" : ""}
                   </Text>
                   <Text style={styles.meta}>{lastSeen(device.lastSeenAt)}</Text>
                 </View>

@@ -33,7 +33,7 @@ export function DevicesList() {
   const load = useCallback(async () => {
     const res = await fetch("/api/devices");
     if (!res.ok) {
-      setError("Couldn\u2019t load your devices.");
+      setError("Couldn’t load your devices.");
       return;
     }
     setDevices(((await res.json()) as { devices: Device[] }).devices);
@@ -53,7 +53,7 @@ export function DevicesList() {
       body: JSON.stringify({ quiet }),
     });
     if (!res.ok) {
-      setError("Couldn\u2019t change that setting.");
+      setError("Couldn’t change that setting.");
       await load();
       return;
     }
@@ -64,7 +64,7 @@ export function DevicesList() {
     if (!window.confirm(`Sign out ${device.name}? It will need to sign in again to use Aidra.`)) return;
     const res = await fetch(`/api/devices/${device.id}`, { method: "DELETE" });
     if (!res.ok) {
-      setError("Couldn\u2019t sign that device out.");
+      setError("Couldn’t sign that device out.");
       return;
     }
     if (device.current) {
@@ -76,7 +76,7 @@ export function DevicesList() {
   }
 
   if (error) return <p role="alert" className={styles.error}>{error}</p>;
-  if (!devices) return <p className={styles.muted}>Loading your devices\u2026</p>;
+  if (!devices) return <p className={styles.muted}>Loading your devices…</p>;
   if (devices.length === 0) return <p className={styles.muted}>No devices yet.</p>;
 
   return (
@@ -90,7 +90,7 @@ export function DevicesList() {
                 {device.current ? <span className={styles.badge}>This device</span> : null}
               </span>
               <span className={styles.meta}>
-                {PLATFORM_LABEL[device.platform]} \u00b7 {lastSeen(device.lastSeenAt)}
+                {PLATFORM_LABEL[device.platform]} · {lastSeen(device.lastSeenAt)}
               </span>
             </div>
             <label className={styles.quiet}>

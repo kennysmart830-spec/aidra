@@ -17,7 +17,7 @@ import { CloseIcon } from "../components/Icons";
 import { colors, font, minTouchTarget, radii } from "../theme";
 
 const DEMO_REPLY =
-  "I\u2019m in demo mode for now. Once my AI brain is connected, I\u2019ll plan this and show you the steps before I act.";
+  "I’m in demo mode for now. Once my AI brain is connected, I’ll plan this and show you the steps before I act.";
 
 /** Talk to Aidra. Voice input arrives in step 0.6; typing works now. */
 export default function TalkScreen() {
@@ -76,7 +76,7 @@ export default function TalkScreen() {
 
         {said ? (
           <View style={styles.exchange}>
-            <Text style={styles.quote}>{"\u201c"}{said}{"\u201d"}</Text>
+            <Text style={styles.quote}>{"“"}{said}{"”"}</Text>
             <View style={styles.reply}>
               <Text style={styles.replyText}>{DEMO_REPLY}</Text>
             </View>

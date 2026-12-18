@@ -12,7 +12,7 @@ export function GoogleSignInButton() {
     setError(null);
     const result = await authClient.signIn.social({ provider: "google", callbackURL: "/" });
     if (result.error) {
-      setError("Sign-in didn\u2019t work. Please try again.");
+      setError("Sign-in didn’t work. Please try again.");
       setBusy(false);
     }
   }
@@ -34,7 +34,7 @@ export function GoogleSignInButton() {
           opacity: busy ? 0.7 : 1,
         }}
       >
-        {busy ? "Opening Google\u2026" : "Continue with Google"}
+        {busy ? "Opening Google…" : "Continue with Google"}
       </button>
       {error ? (
         <p role="alert" style={{ margin: 0, color: "#B42318", fontSize: 14 }}>

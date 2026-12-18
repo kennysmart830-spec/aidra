@@ -38,7 +38,7 @@ export function NeedsYou({ initialItems }: { initialItems: NeedsYouItem[] }) {
   return (
     <section className={styles.section} aria-labelledby="needs-you-heading">
       <h2 id="needs-you-heading" className={styles.heading}>
-        Needs you{items.length > 0 ? ` \u00b7 ${items.length}` : ""}
+        Needs you{items.length > 0 ? ` · ${items.length}` : ""}
       </h2>
       {items.length === 0 ? (
         <div className={styles.clear}>

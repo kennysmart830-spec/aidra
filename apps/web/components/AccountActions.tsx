@@ -36,7 +36,7 @@ export function AccountActions() {
       body: JSON.stringify({ confirm: "DELETE" }),
     });
     if (!res.ok) {
-      setError("Couldn\u2019t delete your account. Please try again.");
+      setError("Couldn’t delete your account. Please try again.");
       setBusy(false);
       return;
     }

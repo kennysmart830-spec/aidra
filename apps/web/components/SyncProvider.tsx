@@ -117,7 +117,7 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
 export function SyncStatus() {
   const { status } = useSync();
   if (status === "off") return null;
-  const label = status === "live" ? "In sync across your devices" : status === "connecting" ? "Connecting\u2026" : "Offline";
+  const label = status === "live" ? "In sync across your devices" : status === "connecting" ? "Connecting…" : "Offline";
   return (
     <span role="status" style={{ fontSize: 13, color: status === "live" ? "var(--evergreen)" : "var(--ink-muted)" }}>
       {label}

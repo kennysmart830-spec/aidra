@@ -11,16 +11,19 @@
   "dependencies": {
     "@aidra/core": "workspace:*",
     "@aidra/db": "workspace:*",
+    "@anthropic-ai/sdk": "^1.22.0",
     "@better-auth/expo": "^1.7.30",
     "@neondatabase/serverless": "^1.2.2",
     "better-auth": "^1.7.30",
     "drizzle-orm": "^0.45.4",
     "next": "^16.5.0",
+    "pg": "^8.23.1",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
     "server-only": "^0.0.1"
   },
   "devDependencies": {
+    "@types/pg": "^8.23.1",
     "@types/react": "^19",
     "@types/react-dom": "^19"
   }

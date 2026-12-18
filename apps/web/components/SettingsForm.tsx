@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import styles from "./SettingsForm.module.css";
 
 export interface SettingsValues {
@@ -25,7 +25,8 @@ export function SettingsForm({ initial }: { initial: SettingsValues }) {
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
   const zones = useMemo(() => allTimeZones(values.timeZone), [values.timeZone]);
-  const deviceZone = typeof window === "undefined" ? null : Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const [deviceZone, setDeviceZone] = useState<string | null>(null);
+  useEffect(() => setDeviceZone(Intl.DateTimeFormat().resolvedOptions().timeZone), []);
 
   const set = <K extends keyof SettingsValues>(key: K, value: SettingsValues[K]) =>
     setValues((v) => ({ ...v, [key]: value }));
@@ -42,7 +43,7 @@ export function SettingsForm({ initial }: { initial: SettingsValues }) {
     setSaving(false);
     if (!res.ok) {
       const { error } = (await res.json().catch(() => ({ error: null }))) as { error: string | null };
-      setMessage({ kind: "error", text: error ?? "Couldn\u2019t save. Please try again." });
+      setMessage({ kind: "error", text: error ?? "Couldn’t save. Please try again." });
       return;
     }
     setMessage({ kind: "ok", text: "Saved." });
@@ -51,7 +52,7 @@ export function SettingsForm({ initial }: { initial: SettingsValues }) {
   return (
     <form className={styles.form} onSubmit={save}>
       <div className={styles.field}>
-        <label htmlFor="assistant-name">Your assistant\u2019s name</label>
+        <label htmlFor="assistant-name">Your assistant’s name</label>
         <input
           id="assistant-name"
           type="text"
@@ -108,7 +109,7 @@ export function SettingsForm({ initial }: { initial: SettingsValues }) {
 
       <div className={styles.row}>
         <button type="submit" className={styles.save} disabled={saving}>
-          {saving ? "Saving\u2026" : "Save settings"}
+          {saving ? "Saving…" : "Save settings"}
         </button>
         {message ? (
           <span role={message.kind === "error" ? "alert" : "status"} className={message.kind === "error" ? styles.error : styles.ok}>

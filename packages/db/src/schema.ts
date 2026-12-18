@@ -22,6 +22,7 @@ const userRef = () =>
     .references(() => users.id, { onDelete: "cascade" });
 
 export const platformEnum = pgEnum("platform", ["ios", "android", "web"]);
+export const providerEnum = pgEnum("provider", ["google", "microsoft"]);
 export const planEnum = pgEnum("plan", ["free", "personal", "executive", "team"]);
 export const taskStatusEnum = pgEnum("task_status", ["open", "done", "cancelled"]);
 export const needsYouStatusEnum = pgEnum("needs_you_status", ["open", "approved", "declined", "expired"]);
@@ -45,6 +46,8 @@ export const users = pgTable("users", {
   /** Per-action overrides of the default autonomy levels (locked ones are ignored). */
   autonomy: jsonb("autonomy").$type<Record<string, "do" | "ask" | "never">>().notNull().default({}),
   lastActiveAt: timestamp("last_active_at", { withTimezone: true }),
+  /** Last sync seq handed out for this user; incremented atomically per change. */
+  syncSeq: bigint("sync_seq", { mode: "number" }).notNull().default(0),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });
@@ -124,6 +127,27 @@ export const verifications = pgTable("verifications", {
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });
+
+/**
+ * Unused: replaced by `accounts` (Better Auth). Kept only until the owner
+ * approves deleting the table; then remove this and generate a migration.
+ */
+export const connectedAccounts = pgTable(
+  "connected_accounts",
+  {
+    id: id(),
+    userId: userRef(),
+    provider: providerEnum("provider").notNull(),
+    accountEmail: text("account_email").notNull(),
+    scopes: text("scopes").array().notNull(),
+    accessTokenEnc: text("access_token_enc").notNull(),
+    refreshTokenEnc: text("refresh_token_enc"),
+    expiresAt: timestamp("expires_at", { withTimezone: true }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [uniqueIndex("connected_accounts_unique").on(t.userId, t.provider, t.accountEmail)],
+);
 
 /**
  * The change log that keeps every device in sync. seq increases by one per user;

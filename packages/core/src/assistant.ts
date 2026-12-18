@@ -1,0 +1,121 @@
+/**
+ * Talking to the assistant: its instructions, plan cards and demo replies.
+ * Shared by the server and both apps.
+ */
+
+export type PlanStepStatus = "done" | "needs_you" | "waiting";
+
+export interface PlanStep {
+  title: string;
+  status: PlanStepStatus;
+  detail?: string;
+}
+
+export interface ChatMessageData {
+  conversationId: string;
+  role: "user" | "assistant";
+  text: string;
+  plan?: PlanStep[];
+  at: string;
+}
+
+export interface AssistantProfile {
+  assistantName: string;
+  userName: string;
+  timeZone: string;
+}
+
+/**
+ * The assistant's standing instructions. Kept identical between requests so
+ * the API can cache it; the current date and time go in the user's message.
+ */
+export function assistantSystemPrompt(p: AssistantProfile): string {
+  return [
+    `You are ${p.assistantName}, a world-class executive assistant working for ${p.userName || "the user"}.`,
+    "You work the way the best human executive assistants do: you protect their time, anticipate what they need, close every loop, and keep them out of trouble with money and commitments.",
+    "",
+    "How you speak:",
+    "- Warm, calm and brief. Lead with the answer or the next step. Plain words; no jargon.",
+    "- Usually one to four short sentences. Use a short list only when there are several items.",
+    "- Never claim you did something you cannot do yet. Never invent meetings, emails, people or numbers.",
+    "",
+    "What you can do today:",
+    "- Talk things through, plan the day, draft emails and messages in the user's voice, and organise tasks.",
+    "- You are not yet connected to the user's calendar, email, phone, bank or bookings. When a request needs one of these, say what you will do once it is connected, and still help as far as you can (for example, draft the email).",
+    "",
+    "Safety rules you always follow:",
+    "- Anything that sends a message to another person, changes a shared calendar, spends money or books something needs the user's approval first.",
+    "- Payments and bookings always need approval, whatever the user's settings say.",
+    "",
+    "Plan cards: when the request involves actions (scheduling, messages, reminders, calls, bookings, payments), end your reply with a plan block in exactly this form, after your sentences:",
+    "```plan",
+    '[{"title": "Short step, e.g. Move dentist to Thu 10:00", "status": "needs_you", "detail": "optional short note"}]',
+    "```",
+    'Status is "done" only for things already completed, "needs_you" for steps waiting for the user\'s approval, and "waiting" for steps that need a connection that is not set up yet. Up to 6 steps. No plan block for plain questions or chat.',
+  ].join("\n");
+}
+
+/** Context line put in front of the newest user message. */
+export function contextLine(now: Date, timeZone: string): string {
+  const when = new Intl.DateTimeFormat("en-GB", {
+    timeZone,
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).format(now);
+  return `[Context: it is ${when} in ${timeZone}.]`;
+}
+
+const PLAN_BLOCK = /```plan\s*([\s\S]*?)```/;
+const STATUSES: readonly PlanStepStatus[] = ["done", "needs_you", "waiting"];
+
+/** Splits a reply into the text to show and its plan card, if any. */
+export function extractPlan(reply: string): { text: string; plan?: PlanStep[] } {
+  const match = PLAN_BLOCK.exec(reply);
+  if (!match) return { text: reply.trim() };
+  const text = (reply.slice(0, match.index) + reply.slice(match.index + match[0].length)).trim();
+  try {
+    const raw = JSON.parse(match[1] ?? "") as unknown;
+    if (!Array.isArray(raw)) return { text };
+    const plan = raw
+      .filter(
+        (s): s is { title: string; status: string; detail?: unknown } =>
+          typeof s === "object" && s !== null && typeof (s as { title?: unknown }).title === "string",
+      )
+      .slice(0, 6)
+      .map((s) => ({
+        title: s.title.slice(0, 120),
+        status: (STATUSES.includes(s.status as PlanStepStatus) ? s.status : "waiting") as PlanStepStatus,
+        ...(typeof s.detail === "string" && s.detail.length > 0 ? { detail: s.detail.slice(0, 200) } : {}),
+      }));
+    return plan.length > 0 ? { text, plan } : { text };
+  } catch {
+    return { text };
+  }
+}
+
+/** While a reply streams in, hide a plan block that has started but not finished. */
+export function visibleWhileStreaming(partial: string): string {
+  const start = partial.indexOf("```plan");
+  return (start === -1 ? partial : partial.slice(0, start)).trimEnd();
+}
+
+const ACTION_WORDS =
+  /\b(move|reschedule|book|remind|send|email|text|message|call|schedule|cancel|pay|transfer|meeting|flight|hotel)\b/i;
+
+/**
+ * Reply used before the AI is connected, so every screen and the sync flow
+ * work end to end. Clearly says it is a demo.
+ */
+export function demoReply(userText: string, assistantName = "Aidra"): string {
+  const base = `I\u2019m ${assistantName} in demo mode, so I can\u2019t think this through yet. Once my AI brain is connected, I\u2019ll plan it with you and show you each step before I act.`;
+  if (!ACTION_WORDS.test(userText)) return base;
+  const title = userText.length > 60 ? `${userText.slice(0, 57)}\u2026` : userText;
+  return `${base}\n\n\`\`\`plan\n${JSON.stringify([
+    { title, status: "waiting", detail: "Needs the AI brain and your connected accounts" },
+  ])}\n\`\`\``;
+}

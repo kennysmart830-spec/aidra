@@ -19,8 +19,8 @@
     {
       "idx": 2,
       "version": "7",
-      "when": 1797531849112,
-      "tag": "0002_drop_connected_accounts",
+      "when": 1797558574059,
+      "tag": "0002_sync_counter",
       "breakpoints": true
     }
   ]

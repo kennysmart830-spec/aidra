@@ -5,3 +5,4 @@ export * from "./sync";
 export * from "./catchup";
 export * as demo from "./demo";
 export * from "./devices";
+export * from "./assistant";

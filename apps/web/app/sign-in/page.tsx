@@ -5,7 +5,7 @@ import { currentSession } from "@/lib/session";
 import styles from "./sign-in.module.css";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Sign in \u00b7 Aidra" };
+export const metadata = { title: "Sign in · Aidra" };
 
 export default async function SignInPage() {
   if (await currentSession()) redirect("/");

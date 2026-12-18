@@ -52,7 +52,7 @@ export default async function TodayPage() {
         </div>
       </main>
 
-      <AidraPanel initialMessages={demoChat} />
+      <AidraPanel assistantName={profile?.assistantName ?? "Aidra"} demoMessages={demoChat} />
     </div>
   );
 

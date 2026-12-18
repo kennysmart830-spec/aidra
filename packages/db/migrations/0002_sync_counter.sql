@@ -1,0 +1,1 @@
+ALTER TABLE "users" ADD COLUMN "sync_seq" bigint DEFAULT 0 NOT NULL;
