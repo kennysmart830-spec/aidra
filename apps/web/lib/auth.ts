@@ -30,6 +30,11 @@ export const auth = betterAuth({
   account: {
     // Google tokens are encrypted before they are stored.
     encryptOAuthTokens: true,
+    accountLinking: {
+      // Connecting Google Calendar from an email account may use a different
+      // Google address; that is an explicit link made while signed in, so allow it.
+      allowDifferentEmails: true,
+    },
     // Linking a Google account into an existing email account requires that
     // email to be verified first (Better Auth's default), so nobody can
     // pre-register someone else's address and take over their account.
@@ -69,8 +74,12 @@ export const auth = betterAuth({
         google: {
           clientId: googleClientId as string,
           clientSecret: googleClientSecret as string,
-          // Calendar and Gmail access are requested later, in Phase 1.
+          // Sign-in asks only for name and email. Calendar (and later Gmail)
+          // access is asked for separately, when the user connects it.
           scope: ["openid", "email", "profile"],
+          // Needed so Aidra can keep working (refresh) without asking again.
+          accessType: "offline",
+          prompt: "select_account consent",
         },
       }
     : {},
