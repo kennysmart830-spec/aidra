@@ -180,3 +180,42 @@ export const GOOGLE_CALENDAR_SCOPES = [
   "https://www.googleapis.com/auth/calendar.events",
   "https://www.googleapis.com/auth/calendar.freebusy",
 ] as const;
+
+/** One line of the Today timeline, the same on web and phone. */
+export interface TimelineRow {
+  id: string;
+  time: string;
+  title: string;
+  detail: string;
+  /** The next event still to come (or happening now). */
+  highlight?: boolean;
+  /** Already over: shown faded. */
+  past?: boolean;
+  /** Video call link, while the event is not over. */
+  joinUrl?: string;
+}
+
+function durationLabel(e: CalEvent): string {
+  const m = Math.round((e.end.getTime() - e.start.getTime()) / 60_000);
+  return m < 60 ? `${m} min` : m % 60 === 0 ? `${m / 60} h` : `${Math.floor(m / 60)} h ${m % 60} min`;
+}
+
+/** Turns the day's events into timeline rows in the user's time zone. */
+export function timelineRows(events: CalEvent[], timeZone: string, now: Date): TimelineRow[] {
+  const next = events.find((e) => !e.allDay && e.end > now);
+  return events.map((e) => {
+    const guests = (e.attendees ?? []).filter((a) => !a.self).length;
+    const parts = [e.allDay ? "All day" : durationLabel(e)];
+    if (e.location) parts.push(e.location);
+    if (guests > 0) parts.push(`${guests} ${guests === 1 ? "guest" : "guests"}`);
+    return {
+      id: e.id,
+      time: e.allDay ? "All day" : clockTime(e.start, timeZone),
+      title: e.title,
+      detail: parts.join(" · "),
+      highlight: e === next,
+      past: !e.allDay && e.end <= now,
+      joinUrl: e.meetingLink && e.end > now ? e.meetingLink : undefined,
+    };
+  });
+}

@@ -1,4 +1,4 @@
-import { clockTime } from "@aidra/core";
+import { clockTime, timelineRows } from "@aidra/core";
 import { today } from "@/lib/calendar-actions";
 import { calendarError } from "@/lib/calendar-http";
 import { requireSession } from "@/lib/session";
@@ -14,6 +14,8 @@ export async function GET() {
     return Response.json({
       ...view,
       events: view.events.map((e) => ({ ...e, time: e.allDay ? "All day" : clockTime(e.start, view.timeZone) })),
+      // Ready-made timeline lines, the same as the web shows (used by the phone).
+      rows: timelineRows(view.events, view.timeZone, new Date()),
     });
   } catch (error) {
     return calendarError(error);

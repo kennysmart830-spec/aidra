@@ -1,14 +1,7 @@
+import type { TimelineRow } from "@aidra/core";
 import styles from "./Timeline.module.css";
 
-export interface TimelineRow {
-  id: string;
-  time: string;
-  title: string;
-  detail: string;
-  highlight?: boolean;
-  past?: boolean;
-  joinUrl?: string;
-}
+export type { TimelineRow };
 
 /** The day's events. "highlight" marks the next one; past events are faded. */
 export function Timeline({ items, label = "Today" }: { items: TimelineRow[]; label?: string }) {

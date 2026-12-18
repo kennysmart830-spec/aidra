@@ -138,12 +138,12 @@ The first version people use every day: calendar, inbox, reminders, calls and a 
 - [ ] Create, move and cancel events by voice or text with Aidra (brain is now connected; this part comes next)
 - [ ] Back-to-back meetings: suggest buffers (the rule is built and tested; the card comes next)
 - [ ] Protected focus blocks
-- [ ] Phone: real calendar on the Today tab (the phone still shows the sample day)
+- [x] Phone: real calendar on the Today tab when signed in (same lines as the web, Join button for video calls, pull down to refresh, updates when another device changes the calendar); real "Needs you" cards you can approve; "Connect Google Calendar" card if not connected. Signed out, it shows the sample day
 - [ ] Undo button in an Activity page
 
 **Done when:** you run a full week of your real calendar through Aidra without opening Google Calendar.
 
-**Tested:** 10 calendar-rule tests; calendar end-to-end test against a fake Google Calendar, 21 of 21 checks (`apps/web/scripts/calendar-e2e.mjs`); browser test of Today: clash card approved, event moved, page refreshed.
+**Tested:** 10 calendar-rule tests; calendar end-to-end test against a fake Google Calendar, 22 of 22 checks (now runs at any hour) (`apps/web/scripts/calendar-e2e.mjs`); browser test of Today: clash card approved, event moved, page refreshed.
 
 ### 1.2 Inbox
 

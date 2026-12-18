@@ -1,12 +1,16 @@
 // End-to-end calendar test against a fake Google Calendar. See docs/TESTING.md.
 // Needs: the app running with AIDRA_TEST_GOOGLE_API / AIDRA_TEST_GOOGLE_TOKEN,
-// the fake calendar (scripts/fake-google-calendar.mjs), and the seeded test user
-// whose time zone is Europe/London.
+// the fake calendar (scripts/fake-google-calendar.mjs), and the seeded test user.
+// The test user's time zone is set to one where it is daytime now, so the
+// clash test always has free time left before 19:00 (it runs at any hour).
 const base = process.env.AIDRA_URL ?? "http://localhost:3124";
 const fake = process.env.FAKE_GOOGLE ?? "http://localhost:4455";
 const token = process.env.TOKEN_A ?? "cal-test-token";
 const noCalendarToken = process.env.TOKEN_B ?? "no-cal-token";
-const tz = "Europe/London";
+const hourIn = (zone) => Number(new Intl.DateTimeFormat("en-GB", { timeZone: zone, hour: "numeric", hourCycle: "h23" }).format(new Date()));
+const tz =
+  ["Europe/London", "America/New_York", "America/Los_Angeles", "Pacific/Honolulu", "Pacific/Auckland", "Australia/Sydney", "Asia/Tokyo", "Asia/Kolkata", "Europe/Berlin"]
+    .find((zone) => hourIn(zone) >= 8 && hourIn(zone) <= 16) ?? "Europe/London";
 
 let failures = 0;
 const check = (name, ok, extra = "") => {
@@ -28,6 +32,8 @@ const londonHourNow = Number(new Intl.DateTimeFormat("en-GB", { timeZone: tz, ho
 for (let i = 0; i < 40; i++) {
   try { await fetch(base + "/api/brain"); break; } catch { await new Promise((r) => setTimeout(r, 500)); }
 }
+await me("/api/me", { method: "PATCH", body: JSON.stringify({ timeZone: tz }) });
+console.log(`(test time zone: ${tz})`);
 
 await google("/__seed", {
   method: "POST",
@@ -49,8 +55,9 @@ check("a user without a calendar gets a clear message", notConnected.status === 
 
 // 2. Today, with a clash proposal
 const todayRes = await (await me("/api/calendar/today")).json();
-check("today lists the events in London time", todayRes.events?.length === 3 && todayRes.events.some((e) => e.time === "19:00"), JSON.stringify(todayRes.events?.map((e) => e.time)));
+check("today lists the events in the user\u2019s time zone", todayRes.events?.length === 3 && todayRes.events.some((e) => e.time === "19:00"), JSON.stringify(todayRes.events?.map((e) => e.time)));
 check("the clash is found", todayRes.clashCount === 1);
+check("ready-made timeline lines for the phone", todayRes.rows?.length === 3 && todayRes.rows.every((r) => r.id && r.time && r.title && typeof r.detail === "string") && todayRes.rows.filter((r) => r.highlight).length <= 1, JSON.stringify(todayRes.rows?.[0]));
 let needs = (await (await me("/api/needs-you")).json()).items;
 const clashCard = needs.find((n) => n.title.startsWith("Move Dentist"));
 if (londonHourNow < 20) {

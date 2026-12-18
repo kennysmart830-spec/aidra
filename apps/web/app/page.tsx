@@ -1,4 +1,4 @@
-import { clockTime, demo, localDate, type CalEvent } from "@aidra/core";
+import { demo, localDate, timelineRows } from "@aidra/core";
 import { and, desc, eq } from "drizzle-orm";
 import { AidraPanel } from "@/components/AidraPanel";
 import { CalendarRefresher } from "@/components/CalendarRefresher";
@@ -21,30 +21,6 @@ const { demoChat, demoNeedsYou, demoTimeline, demoUser } = demo;
 // The greeting, date and calendar depend on the current time and the signed-in user.
 export const dynamic = "force-dynamic";
 
-function minutesLabel(e: CalEvent): string {
-  const m = Math.round((e.end.getTime() - e.start.getTime()) / 60_000);
-  return m < 60 ? `${m} min` : m % 60 === 0 ? `${m / 60} h` : `${Math.floor(m / 60)} h ${m % 60} min`;
-}
-
-function toRows(events: CalEvent[], timeZone: string, now: Date): TimelineRow[] {
-  const next = events.find((e) => !e.allDay && e.end > now);
-  return events.map((e) => {
-    const guests = (e.attendees ?? []).filter((a) => !a.self).length;
-    const parts = [e.allDay ? "All day" : minutesLabel(e)];
-    if (e.location) parts.push(e.location);
-    if (guests > 0) parts.push(`${guests} ${guests === 1 ? "guest" : "guests"}`);
-    return {
-      id: e.id,
-      time: e.allDay ? "All day" : clockTime(e.start, timeZone),
-      title: e.title,
-      detail: parts.join(" · "),
-      highlight: e === next,
-      past: !e.allDay && e.end <= now,
-      joinUrl: e.meetingLink && e.end > now ? e.meetingLink : undefined,
-    };
-  });
-}
-
 export default async function TodayPage() {
   const session = await currentSession();
   const now = new Date();
@@ -59,7 +35,7 @@ export default async function TodayPage() {
     if (await calendarAccount(session.user.id)) {
       try {
         const view = await today(session.user.id, now);
-        calendar = { connected: true, rows: toRows(view.events, timeZone, now) };
+        calendar = { connected: true, rows: timelineRows(view.events, timeZone, now) };
       } catch (error) {
         calendar =
           error instanceof CalendarNotConnected
