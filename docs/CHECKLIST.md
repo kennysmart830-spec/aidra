@@ -41,8 +41,11 @@ The ground everything else stands on: accounts, brand, screens, code, sign-in, a
 
 ### 0.2 Brand
 
-- [ ] Logo and app icon (outsourced brand designer), using the canvas colours
-- [ ] Colour and font choices confirmed by you on the design canvas
+- [x] Logo designed: a single-storey a with a brass dot that reads "ai" (Aidra and AI); wordmark with the brass dot over the i; see /brand
+- [x] Site icon, phone app icon, Android icon layers and splash screen made from the logo
+- [x] Sign-in page redesigned around the logo (web and phone)
+- [ ] Professional brand designer polish before launch (optional, outsourced)
+- [x] Colour and font choices confirmed by you ("the design is already okay")
 - [ ] Aidra's default voice picked from 3 samples; 4–6 voices for users to choose from
 
 **Done when:** the icon looks right on a real iPhone and Android home screen.
@@ -89,7 +92,10 @@ The ground everything else stands on: accounts, brand, screens, code, sign-in, a
 - [ ] Notifications reach every signed-in device (phone push through Expo, free; web push)
 - [x] Download my data (JSON) and delete my account
 - [x] Settings on the You page (web): time zone, sleep hours, the assistant's name; the first device sets the time zone automatically
-- [ ] Remove the unused `connected_accounts` table (waiting for your OK because it deletes a table)
+- [x] Unused `connected_accounts` table and the test account removed (with your OK)
+- [x] Main device ("headquarters"): you choose it on the You page (web or phone); until then Aidra picks your phone automatically. Phone-only actions (calls, alarms, texts from your number) will run there; every other device stays in sync
+- [x] Create an account with email: full name, email, optional phone, password (typed twice); sign in with email on any device
+- [ ] Email verification and "forgot password" (needs an email sender with Aidra's own domain; domain costs about $10–$15 a year)
 
 **Done when:** you sign in on your laptop and phone, and both show the same account.
 
@@ -100,7 +106,8 @@ The ground everything else stands on: accounts, brand, screens, code, sign-in, a
 - [x] "Read aloud": Aidra speaks its replies (browser voice for now)
 - [x] Plan card: Aidra lists the steps and marks each done, needs you, or waiting for a connection
 - [x] A conversation started on one device continues on the others (saved as sync changes)
-- [x] AI brain wired in: Claude Sonnet 5.5, thinking off, low effort, cached instructions, cost recorded per reply; retries once on the previous Sonnet if a request is declined. **Runs in demo mode until an Anthropic API key is added (needs funding).**
+- [x] AI brain wired in: Claude Sonnet 5.5, low effort, cached instructions, cost recorded per reply
+- [x] Until an Anthropic key is added, the brain runs through Vercel's AI Gateway (same Claude model, signed in with the deployment's own credentials, no key needed). If the Gateway has no credit, Aidra falls back to demo replies. Check it at /api/brain
 - [x] Settings: the assistant's name is used in replies
 - [x] Phone: type to Aidra, plan cards, replies read aloud with the phone's voice; same conversation as your other devices
 - [ ] Phone: speak to Aidra (needs a development build of the app)
