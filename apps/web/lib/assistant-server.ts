@@ -450,8 +450,10 @@ export async function checkBrain(): Promise<BrainStatus> {
 function explain(error: unknown): string {
   const status =
     error instanceof Anthropic.APIError ? error.status : error instanceof BrainHttpError ? error.status : undefined;
-  if (status === 402) return "No credit on this account yet.";
-  if (status === 401 || status === 403) return "The service did not accept the key.";
+  // The service's own reason, shortened (it never contains the key).
+  const reason = error instanceof Error ? ` (${error.message.replace(/\s+/g, " ").slice(0, 160)})` : "";
+  if (status === 402) return `No credit on this account yet.${reason}`;
+  if (status === 401 || status === 403) return `The service did not accept the key.${reason}`;
   if (status === 429) return "Busy (rate limited).";
   if (error instanceof QuietError || (error instanceof Error && error.name === "AbortError")) return "No answer in time.";
   return `Did not answer (${status ?? (error instanceof Error ? error.message.slice(0, 80) : "network error")}).`;
