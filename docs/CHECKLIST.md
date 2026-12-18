@@ -110,6 +110,7 @@ The ground everything else stands on: accounts, brand, screens, code, sign-in, a
 - [x] A conversation started on one device continues on the others (saved as sync changes)
 - [x] AI brain wired in: Claude Sonnet 5.5, low effort, cached instructions, cost recorded per reply
 - [x] Until an Anthropic key is added, the brain runs through Vercel's AI Gateway with its own key (created 18 Dec, expires mid-March 2027; renew before then). Check it at /api/brain
+- [ ] Add a card in the Vercel dashboard (AI Gateway page) so Vercel's free Gateway credit switches on; the Gateway refuses until then ("To use free AI Gateway credit, add a credit card"), so Aidra gives demo replies (you)
 - [x] Brains in shifts: Claude Sonnet 5.5 first, then backups from other companies (OpenAI GPT-5.6 Terra, Google Gemini 3.5 Flash, DeepSeek V4 Pro, Claude Haiku 5.5), then OpenRouter if its key is added. If one fails, the next takes over and finishes a cut-off reply; a failed brain rests 60 seconds, then the stronger one takes over again. No backup costs more than Sonnet 5.5. If all fail, demo reply
 - [ ] OpenRouter key added in Vercel as `OPENROUTER_API_KEY` (optional extra shift; you create the key at openrouter.ai)
 - [x] Settings: the assistant's name is used in replies
