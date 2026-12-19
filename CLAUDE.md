@@ -9,6 +9,25 @@
 - **Design before build.** Every new screen is designed on the design canvas first and approved by the owner. Copy the canvas source into `design/` when it changes.
 - **Plain language** in the app and in messages to the owner.
 
+## Handoff rule (working with Claude Duet) — highly important
+
+When the owner says "wrap up", or when a task is finished:
+
+1. Commit all changes with a clear message and push the current branch to GitHub.
+2. Update `NOTES.md` at the repo root with: date and branch name; what was done this session;
+   where you stopped and the exact next step; anything broken, half-finished or untested;
+   the commands needed to run or test the project.
+3. Commit and push `NOTES.md` too.
+
+When the owner gives a pull request link from Claude Duet:
+
+1. Check out the branch and read the changes and `NOTES.md`.
+2. Run the build and tests (`pnpm typecheck && pnpm test && pnpm --filter @aidra/web build`, plus the
+   end-to-end scripts in `docs/TESTING.md` that the change touches) and list any problems.
+3. If nothing is wrong and the work meets this project's standard in every respect (correct, tested,
+   plain language, matches the design, checklist updated), say so, and merge into main **only when
+   the owner says so**.
+
 ## Product decisions (fixed)
 
 - Name: Aidra. Users can rename the assistant and pick its voice.
