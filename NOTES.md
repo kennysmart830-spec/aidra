@@ -23,7 +23,8 @@ Read this first. Update it at the end of every session (see "Handoff rule" in `C
   - `parseRepeat()`: strict check of a rule from outside (the assistant later, the API now).
   - Reminder timing: `isQuietTime` (sleep hour to wake hour, across midnight or not), `deliveryTime` (non-urgent
     reminders in quiet hours wait for the next wake-up), `reminderDue`, `nextWake`, `snoozeUntil` (10 minutes,
-    1 hour, or "tomorrow morning" at the wake hour; this morning's if the user is still asleep).
+    1 hour, or "morning": the coming wake-up, so today's before the wake hour, e.g. at 00:30, and the next
+    day's from the wake hour on), `catchUp` (below).
 - **Migration 0005** (`packages/db/migrations/0005_reminder_timing.sql`): new columns on `reminders` only:
   `urgent` (default false), `repeat` (JSON rule), `task_id` (optional link to a task, set to empty if the task
   is deleted), `done_at`, and an index. Existing rows are untouched apart from the new columns' defaults. The
@@ -36,6 +37,20 @@ Read this first. Update it at the end of every session (see "Handoff rule" in `C
 - No notifications are sent (needs the owner's Expo token). Nothing sends reminders yet; `dueNow` is what a
   sending job will use.
 
+### Review fixes (Duet's review of 5721738 and e6689b8)
+
+1. `snoozeUntil("morning")` skipped a day just after midnight when the sleep hour was after midnight (sleep 1,
+   now 00:30 gave 07:00 the next day). Now it is the coming wake-up (`nextWake`). Tests for 00:30 with sleep 1
+   and sleep 23; the reminders e2e check now expects the coming wake-up.
+2. `catchUp(rule, remindAt, now, tz)`: a repeating reminder nobody marked done moves to its latest time at or
+   before now (one catch-up, however many were missed). Used when listing and before "done"; tested,
+   including weeks missed across a clock change, and checked by hand against the app (a daily 09:00 left at
+   19 December listed as today 09:00, due; "done" moved it to tomorrow). The stored time is updated by
+   "done" and snooze; listing only shows the caught-up time.
+
+Agreed with Duet and kept as built: the 31st falls on the month's last day; skipped and repeated clock times;
+quiet hours checked at both ends; "done" early on a repeating reminder skips that time.
+
 ### Where it stopped, and the exact next step
 
 1. Merge order: #1, then #2, then this one. **Apply migrations 0004 and 0005 to Neon** with each merge.
@@ -46,8 +61,8 @@ Read this first. Update it at the end of every session (see "Handoff rule" in `C
 ### Broken, half-finished or untested
 
 - No sending yet, and no screen. The reminders API is tested end to end; nothing in the app calls it.
-- "Done" on a repeating reminder before it's due skips that time (moves to the one after). That's deliberate
-  (done early = this one is handled) but worth a look.
+- "Done" on a repeating reminder before it's due skips that time (moves to the one after). Deliberate (done
+  early = this one is handled), agreed with Duet.
 - "Due now" respects quiet hours at both ends: a reminder set for 22:50 that is still unsent at 23:10 (after
   the sleep hour) waits until morning unless urgent (`reminderDue`).
 
@@ -55,7 +70,7 @@ Read this first. Update it at the end of every session (see "Handoff rule" in `C
 
 ```bash
 pnpm install
-pnpm typecheck && pnpm test && pnpm --filter @aidra/web build   # 111 tests
+pnpm typecheck && pnpm test && pnpm --filter @aidra/web build   # 114 tests
 ```
 
 End-to-end tests (local PostgreSQL on port 5433 with migrations 0000–0005; fake Google, Gmail and AI): see

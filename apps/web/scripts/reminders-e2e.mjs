@@ -75,8 +75,8 @@ check("snooze 1 hour", near(r.body.reminder?.remindAt, Date.now() + 3_600_000), 
 r = await post(`/api/reminders/${plants.id}`, { action: "snooze", option: "morning" });
 const morning = new Date(r.body.reminder?.remindAt);
 check(
-  "snooze until tomorrow morning: the wake hour, on a later day",
-  localHour(morning) === (hour + 5) % 24 && localMinute(morning) === 0 && localDay(morning) > localDay(new Date()),
+  "snooze until morning: the coming wake-up (today's if before the wake hour, else tomorrow's)",
+  localHour(morning) === (hour + 5) % 24 && localMinute(morning) === 0 && morning > new Date() && morning.getTime() - Date.now() <= 24 * 3_600_000,
   r.body.reminder?.remindAt,
 );
 r = await post(`/api/reminders/${plants.id}`, { action: "snooze", option: "2h" });

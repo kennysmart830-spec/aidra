@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  catchUp,
   deliveryTime,
   describeRepeat,
   isQuietTime,
@@ -192,7 +193,31 @@ describe("reminder timing", () => {
     // Late at night it's still "tomorrow morning"; at 02:00 (asleep) it's this morning.
     expect(iso(snoozeUntil("morning", new Date("2027-01-15T23:30:00Z"), LONDON, q))).toBe("2027-01-16T07:00:00.000Z");
     expect(iso(snoozeUntil("morning", new Date("2027-01-16T02:00:00Z"), LONDON, q))).toBe("2027-01-16T07:00:00.000Z");
+    // Just after midnight it's the coming 07:00, whether the user is already asleep or not.
+    expect(iso(snoozeUntil("morning", new Date("2027-01-16T00:30:00Z"), LONDON, { sleepHour: 1, wakeHour: 7 }))).toBe("2027-01-16T07:00:00.000Z");
+    expect(iso(snoozeUntil("morning", new Date("2027-01-16T00:30:00Z"), LONDON, { sleepHour: 23, wakeHour: 7 }))).toBe("2027-01-16T07:00:00.000Z");
     // Early but awake (06:30 with a 06:00 wake): the next day.
     expect(iso(snoozeUntil("morning", new Date("2027-01-16T06:30:00Z"), LONDON, { sleepHour: 22, wakeHour: 6 }))).toBe("2027-01-17T06:00:00.000Z");
+  });
+});
+
+describe("catching up a repeating reminder nobody marked done", () => {
+  const daily: Repeat = { freq: "daily", time: "09:00", start: "2027-01-01" };
+  const threeDaysAgo = new Date("2027-01-12T09:00:00Z");
+  it("moves it to the latest time at or before now, once", () => {
+    expect(iso(catchUp(daily, threeDaysAgo, new Date("2027-01-15T12:00:00Z"), LONDON))).toBe("2027-01-15T09:00:00.000Z");
+    expect(iso(catchUp(daily, threeDaysAgo, new Date("2027-01-15T08:00:00Z"), LONDON))).toBe("2027-01-14T09:00:00.000Z");
+    expect(iso(catchUp(daily, threeDaysAgo, new Date("2027-01-15T09:00:00Z"), LONDON))).toBe("2027-01-15T09:00:00.000Z"); // at now counts
+  });
+  it("leaves a time still ahead, or one with no later time, as it is", () => {
+    const ahead = new Date("2027-01-16T09:00:00Z");
+    expect(catchUp(daily, ahead, new Date("2027-01-15T12:00:00Z"), LONDON)).toBe(ahead);
+    const ended: Repeat = { ...daily, until: "2027-01-12" };
+    expect(iso(catchUp(ended, threeDaysAgo, new Date("2027-01-15T12:00:00Z"), LONDON))).toBe("2027-01-12T09:00:00.000Z");
+  });
+  it("works for weekly rules missed for weeks, across a clock change", () => {
+    const monday: Repeat = { freq: "weekly", days: ["mon"], time: "09:00", start: "2027-03-01" };
+    // Missed since 8 March; on Wednesday 31 March the latest was Monday 29 March, 09:00 BST.
+    expect(iso(catchUp(monday, new Date("2027-03-08T09:00:00Z"), new Date("2027-03-31T12:00:00Z"), LONDON))).toBe("2027-03-29T08:00:00.000Z");
   });
 });

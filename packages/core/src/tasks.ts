@@ -292,14 +292,28 @@ export const SNOOZE_LABELS: Readonly<Record<SnoozeOption, string>> = {
 };
 
 /**
- * The new reminder time for a snooze. "morning" is the next wake-up on a
- * later day; if the user is still in their sleeping hours (say 02:00), it's
- * this morning's wake-up instead.
+ * The new reminder time for a snooze. "morning" is the coming wake-up: before
+ * the wake hour (say 00:30 or 02:00) that's today's; from the wake hour on,
+ * the next day's.
  */
 export function snoozeUntil(option: SnoozeOption, now: Date, timeZone: string, q: QuietHours): Date {
   if (option === "10m") return new Date(now.getTime() + 10 * 60_000);
   if (option === "1h") return new Date(now.getTime() + 60 * 60_000);
-  const wake = nextWake(now, timeZone, q.wakeHour);
-  if (isQuietTime(now, timeZone, q)) return wake;
-  return localDate(wake, timeZone) === localDate(now, timeZone) ? nextWake(wake, timeZone, q.wakeHour) : wake;
+  return nextWake(now, timeZone, q.wakeHour);
+}
+
+/**
+ * A repeating reminder nobody marked done keeps an old time. This moves it to
+ * the latest time the rule had at or before now (one catch-up, however many
+ * times were missed). Times still ahead, and the rule's own first time, stay.
+ */
+export function catchUp(r: Repeat, remindAt: Date, now: Date, timeZone: string): Date {
+  if (remindAt > now) return remindAt;
+  let latest = remindAt;
+  for (let i = 0; i < 20_000; i++) {
+    const next = nextOccurrence(r, latest, timeZone);
+    if (!next || next > now) break;
+    latest = next;
+  }
+  return latest;
 }

@@ -168,7 +168,7 @@ The first version people use every day: calendar, inbox, reminders, calls and a 
 ### 1.3 Tasks and reminders
 
 - [x] Groundwork, no screen yet: repeat rules (daily, every N days, weekdays, weekly on chosen days, every N weeks, monthly on a day or "the last Friday", yearly), with an end date or a number of times, in plain words ("every Monday at 9:00"); the time stays put across clock changes, and the 31st falls on the last day of shorter months
-- [x] Groundwork, no screen yet: reminder timing: quiet hours from your sleep and wake hours (a non-urgent reminder waits until you wake; an urgent one goes at once), snooze for 10 minutes, an hour or until tomorrow morning, done (a repeating reminder moves to its next time); reminders API and the reminders table (migration 0005, new columns only)
+- [x] Groundwork, no screen yet: reminder timing: quiet hours from your sleep and wake hours (a non-urgent reminder waits until you wake; an urgent one goes at once), snooze for 10 minutes, an hour or until morning (the coming wake-up), done (a repeating reminder moves to its next time; one missed for days catches up to its latest time); reminders API and the reminders table (migration 0005, new columns only)
 - [ ] Reminders for you, as phone notifications (needs your Expo access token)
 - [ ] Recurring tasks (every Monday, monthly), on the Tasks screen (design on the canvas first)
 - [ ] Promises found in your email become tasks ("I'll send it Friday")
@@ -176,7 +176,7 @@ The first version people use every day: calendar, inbox, reminders, calls and a 
 
 **Done when:** nothing you promised slips through for two weeks of real use.
 
-**Tested:** 18 task and reminder rule tests, including clock changes in London and New York, the 31st in February and 29 February; reminders end-to-end, 24 of 24 checks (`apps/web/scripts/reminders-e2e.mjs`), including quiet hours, urgent reminders, snooze, repeating reminders and other users' reminders.
+**Tested:** 21 task and reminder rule tests, including clock changes in London and New York, the 31st in February and 29 February; reminders end-to-end, 24 of 24 checks (`apps/web/scripts/reminders-e2e.mjs`), including quiet hours, urgent reminders, snooze, repeating reminders and other users' reminders.
 
 ### 1.4 Calls
 

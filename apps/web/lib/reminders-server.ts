@@ -1,5 +1,6 @@
 import "server-only";
 import {
+  catchUp,
   deliveryTime,
   describeRepeat,
   isQuietTime,
@@ -46,19 +47,26 @@ async function userTiming(userId: string): Promise<QuietHours & { timeZone: stri
   return u ?? { timeZone: "UTC", sleepHour: 23, wakeHour: 7 };
 }
 
+/** When a reminder stands now: a repeating one nobody marked done is caught up to its latest time. */
+function currentTime(r: typeof schema.reminders.$inferSelect, timeZone: string, now: Date): Date {
+  const repeat = r.repeat as Repeat | null;
+  return repeat ? catchUp(repeat, r.remindAt, now, timeZone) : r.remindAt;
+}
+
 function view(r: typeof schema.reminders.$inferSelect, t: QuietHours & { timeZone: string }, now: Date): ReminderView {
-  const deliverAt = deliveryTime(r.remindAt, t.timeZone, t, r.urgent);
+  const remindAt = currentTime(r, t.timeZone, now);
+  const deliverAt = deliveryTime(remindAt, t.timeZone, t, r.urgent);
   const repeat = (r.repeat as Repeat | null) ?? null;
   return {
     id: r.id,
     title: r.title,
-    remindAt: r.remindAt.toISOString(),
+    remindAt: remindAt.toISOString(),
     deliverAt: deliverAt.toISOString(),
-    heldForQuietHours: deliverAt.getTime() !== r.remindAt.getTime(),
+    heldForQuietHours: deliverAt.getTime() !== remindAt.getTime(),
     urgent: r.urgent,
     repeat,
     repeatText: repeat ? describeRepeat(repeat) : null,
-    dueNow: reminderDue(r.remindAt, now, t.timeZone, t, r.urgent),
+    dueNow: reminderDue(remindAt, now, t.timeZone, t, r.urgent),
   };
 }
 
@@ -128,7 +136,8 @@ export async function completeReminder(userId: string, id: string, now = new Dat
   const current = await own(userId, id);
   const t = await userTiming(userId);
   const repeat = current.repeat as Repeat | null;
-  const from = current.remindAt > now ? current.remindAt : now;
+  const standing = currentTime(current, t.timeZone, now);
+  const from = standing > now ? standing : now;
   const next = repeat ? nextOccurrence(repeat, from, t.timeZone) : null;
   if (next) {
     const [row] = await db.update(schema.reminders).set({ remindAt: next, sentAt: null }).where(eq(schema.reminders.id, id)).returning();
