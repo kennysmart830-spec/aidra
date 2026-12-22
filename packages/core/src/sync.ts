@@ -21,7 +21,7 @@ export interface Device {
   signedOutAt?: Date | null;
 }
 
-export type EntityKind = "task" | "needs_you" | "event" | "message" | "conversation";
+export type EntityKind = "task" | "needs_you" | "event" | "message" | "conversation" | "reminder";
 
 export interface SyncEvent {
   seq: number;

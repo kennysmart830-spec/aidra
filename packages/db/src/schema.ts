@@ -166,7 +166,10 @@ export const tasks = pgTable(
     title: text("title").notNull(),
     notes: text("notes"),
     dueAt: timestamp("due_at", { withTimezone: true }),
-    /** RFC 5545 recurrence rule, e.g. "FREQ=WEEKLY;BYDAY=MO". */
+    /**
+     * Repeat rule as JSON text, the `Repeat` type in packages/core/src/tasks.ts,
+     * e.g. {"freq":"weekly","days":["mon"],"time":"09:00","start":"2027-01-04"}.
+     */
     recurrence: text("recurrence"),
     status: taskStatusEnum("status").notNull().default("open"),
     /** Where it came from: "user", "email:<messageId>", ... */
@@ -187,9 +190,17 @@ export const reminders = pgTable(
     /** "self", or a call-back: { kind: "call", phone, name } */
     payload: jsonb("payload"),
     sentAt: timestamp("sent_at", { withTimezone: true }),
+    /** Urgent reminders reach the user even in their quiet hours. */
+    urgent: boolean("urgent").notNull().default(false),
+    /** Repeat rule (the `Repeat` type in packages/core/src/tasks.ts); remindAt is the next time. */
+    repeat: jsonb("repeat"),
+    /** The task it belongs to, if any. */
+    taskId: uuid("task_id").references(() => tasks.id, { onDelete: "set null" }),
+    /** Set when done (for a repeating reminder: when it has no more times). */
+    doneAt: timestamp("done_at", { withTimezone: true }),
     createdAt: createdAt(),
   },
-  (t) => [index("reminders_due_idx").on(t.remindAt)],
+  (t) => [index("reminders_due_idx").on(t.remindAt), index("reminders_user_idx").on(t.userId, t.doneAt)],
 );
 
 /** Approval cards: things Aidra prepared and is waiting on the user for. */

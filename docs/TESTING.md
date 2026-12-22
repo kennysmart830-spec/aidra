@@ -108,6 +108,21 @@ The test switch (`AIDRA_TEST_GMAIL_API`, `AIDRA_TEST_GMAIL_TOKEN`) only works ag
 of each sorting request is recorded in `ai_usage` with job `triage`:
 `select job, model, input_tokens, output_tokens, cost_usd from ai_usage where job = 'triage';`
 
+## Reminders
+
+Checks the reminders groundwork: quiet hours, urgent reminders, snooze, repeating reminders and privacy.
+Uses the calendar test users from above (it sets the test user's sleep and wake hours around the current
+hour, so it runs at any time):
+
+```bash
+cd apps/web && pnpm build
+DATABASE_URL=postgresql://postgres@127.0.0.1:5433/aidra_test BETTER_AUTH_SECRET=local-only-secret-1234567890 \
+  BETTER_AUTH_URL=http://localhost:3124 PORT=3124 pnpm start &
+node scripts/reminders-e2e.mjs
+```
+
+The local database needs every migration, 0005 included.
+
 ## Brain shifts (AI failover)
 
 Checks that the brains take over from each other, using a fake AI service.
