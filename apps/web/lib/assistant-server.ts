@@ -11,6 +11,7 @@ import {
   joinContinuation,
   modelForJob,
   shiftOrder,
+  type AiJob,
   type Brain,
   type BrainHealth,
   type ChatMessageData,
@@ -295,11 +296,11 @@ function toApiMessages(history: ChatMessageData[], latestUserText: string, conte
   return turns.map((t) => ({ role: t.role, content: t.text }));
 }
 
-async function recordUsage(userId: string, model: string, usage: TokenUsage) {
+async function recordUsage(userId: string, model: string, usage: TokenUsage, job: AiJob = "conversation") {
   const cost = costOf(model, usage);
   await db.insert(schema.aiUsage).values({
     userId,
-    job: "conversation",
+    job,
     model,
     inputTokens: usage.inputTokens,
     outputTokens: usage.outputTokens,
@@ -531,4 +532,62 @@ function explain(error: unknown): string {
   if (status === 429) return "Busy (rate limited).";
   if (error instanceof QuietError || (error instanceof Error && error.name === "AbortError")) return "No answer in time.";
   return `Did not answer (${status ?? (error instanceof Error ? error.message.slice(0, 80) : "network error")}).`;
+}
+
+/** Thrown when no Claude brain could answer a one-off request. */
+export class NoBrainAvailable extends Error {
+  constructor() {
+    super("No AI answered.");
+  }
+}
+
+/**
+ * A one-off Claude request for a background job (e.g. "triage": sorting mail),
+ * on the model chosen for that job in packages/core/src/models.ts. Uses the
+ * Claude shifts only (direct, then the Gateway), with no thinking and low effort, and
+ * records the cost under the job's name. Throws NoBrainAvailable when no
+ * Claude brain answers (or none is connected), so the caller can fall back.
+ */
+export async function askClaudeOnce(req: {
+  userId: string;
+  job: AiJob;
+  system: string;
+  user: string;
+  maxTokens?: number;
+}): Promise<string> {
+  const model = modelForJob(req.job, process.env);
+  const claude = shiftOrder(shifts(), health, Date.now()).filter((b) => b.kind === "anthropic" || b.kind === "gateway-claude");
+  for (const brain of claude) {
+    const wire = brain.kind === "anthropic" ? model : gatewayModelId(model);
+    try {
+      const client = await claudeClient(brain);
+      const reply = await client.messages.create(
+        {
+          model: wire,
+          max_tokens: req.maxTokens ?? 2000,
+          system: [{ type: "text", text: req.system, cache_control: { type: "ephemeral" } }],
+          messages: [{ role: "user", content: req.user }],
+          thinking: { type: "disabled" },
+          output_config: { effort: "low" },
+        },
+        { timeout: 60_000 },
+      );
+      delete health[brain.id];
+      const cacheRead = reply.usage.cache_read_input_tokens ?? 0;
+      const cacheWrite = reply.usage.cache_creation_input_tokens ?? 0;
+      await recordUsage(
+        req.userId,
+        wire,
+        { inputTokens: reply.usage.input_tokens + cacheWrite, outputTokens: reply.usage.output_tokens, cacheReadTokens: cacheRead },
+        req.job,
+      ).catch((e) => console.error("Could not record AI usage:", e));
+      if (reply.stop_reason === "refusal") throw new NoBrainAvailable();
+      return reply.content.map((b) => (b.type === "text" ? b.text : "")).join("");
+    } catch (error) {
+      if (error instanceof NoBrainAvailable) throw error;
+      health[brain.id] = Date.now();
+      console.error(`AI shift "${brain.label}" failed for ${req.job}:`, error instanceof Error ? error.message : error);
+    }
+  }
+  throw new NoBrainAvailable();
 }
