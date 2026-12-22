@@ -4,6 +4,7 @@ import {
   isBulk,
   parseAddressList,
   isNoReply,
+  looksUrgent,
   parseTriageAnswer,
   sortByRules,
   sortThreads,
@@ -206,5 +207,43 @@ describe("address headers", () => {
     expect(parseAddressList("<only@x.com>")).toEqual([{ email: "only@x.com" }]);
     expect(parseAddressList("undisclosed-recipients:;")).toEqual([]);
     expect(parseAddressList(undefined)).toEqual([]);
+  });
+});
+
+describe("review fixes (22 Dec)", () => {
+  it("doesn't count Gmail's Updates or Forums as bulk by label alone", () => {
+    expect(isBulk(msg({ labels: ["INBOX", "CATEGORY_UPDATES"] }))).toBe(false);
+    expect(isBulk(msg({ labels: ["INBOX", "CATEGORY_FORUMS"] }))).toBe(false);
+    expect(isBulk(msg({ labels: ["INBOX", "CATEGORY_SOCIAL"] }))).toBe(true);
+  });
+
+  it("looks at the preview too, with a wider set of urgent words", () => {
+    const noReply = (subject: string, snippet: string) => thread("t", msg({ from: { email: "no-reply@bank.com" }, subject, snippet }));
+    expect(looksUrgent(noReply("About your account", "Your payment failed. Please update your card."))).toBe(true);
+    for (const subject of ["Invoice #42", "Account locked", "Unusual activity", "Your one-time passcode", "OTP 123456", "Reset your password", "2FA enabled", "Refund issued", "Flight BA117 cancelled", "Your flight is delayed", "Deadline tomorrow"])
+      expect(looksUrgent(noReply(subject, "")), subject).toBe(true);
+    expect(looksUrgent(noReply("Your order shipped", "Tracking number 123"))).toBe(false);
+    expect(sortByRules(noReply("About your account", "Your payment failed."), ctx)).toBeNull();
+  });
+
+  it("falls back to Act now for machine mail held back because it looked urgent", () => {
+    const alert = thread("t", msg({ from: { email: "no-reply@bank.com" }, subject: "Security alert" }));
+    expect(fallbackSort(alert, ctx)).toMatchObject({ bucket: "act_now", source: "fallback" });
+    // A person's mail that mentions a due date keeps the Reply fallback.
+    expect(fallbackSort(thread("t", msg({ subject: "Report due Friday" })), ctx)).toMatchObject({ bucket: "reply" });
+  });
+
+  it("leaves a note to yourself to the model", () => {
+    const self = { email: "ada@example.com" };
+    expect(sortByRules(thread("t", msg({ from: self, to: [self], sentAt: daysAgo(5) })), ctx)).toBeNull();
+    expect(sortByRules(thread("t", msg({ from: self, to: [], sentAt: daysAgo(5) })), ctx)).toBeNull();
+    expect(sortByRules(thread("t", msg({ from: self, to: [self], cc: [{ email: "femi@partner.com" }] })), ctx)?.bucket).toBe("waiting_on");
+  });
+
+  it("gives the model dates and times in the user's time zone", () => {
+    const late = new Date("2026-12-22T03:00:00Z"); // still 21 December in New York
+    const p = triageUserPrompt([thread("t1", msg({ sentAt: new Date("2026-12-22T01:30:00Z") }))], { ...ctx, now: late, timeZone: "America/New_York" });
+    expect(p).toContain("It is now 2026-12-21 22:00 in the user's time zone (America/New_York)");
+    expect(p).toContain("- 2026-12-21 20:30, from Femi");
   });
 });

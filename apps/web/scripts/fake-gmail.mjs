@@ -1,11 +1,15 @@
 // A small stand-in for Gmail's API, for local tests only.
 // Usage: node scripts/fake-gmail.mjs 4477
-// POST /__seed {threads:[{id, messages:[{id, from, to, cc?, subject, snippet, minutesAgo, labelIds?, headers?, body?}]}]}
+// POST /__seed {profile?, rateLimit?, threads:[{id, messages:[{id, from, to, cc?, subject, snippet, minutesAgo, labelIds?, headers?, body?}]}]}
+// profile: the mailbox's address (GET /users/me/profile). rateLimit: "403" or "429" makes every read
+// answer the way Gmail does when asked to slow down.
 // GET /__log lists every request (method and path), so a test can check nothing but reads happened.
 import http from "node:http";
 
 const port = Number(process.argv[2] ?? 4477);
 let threads = new Map();
+let profile = "me@example.com";
+let rateLimit = null;
 const log = [];
 
 const send = (res, status, body) => {
@@ -53,13 +57,20 @@ http
     for await (const chunk of req) body += chunk;
     if (url.pathname === "/__log") return send(res, 200, log);
     if (url.pathname === "/__seed" && req.method === "POST") {
-      threads = new Map(JSON.parse(body).threads.map((t) => [t.id, t]));
+      const seed = JSON.parse(body);
+      threads = new Map(seed.threads.map((t) => [t.id, t]));
+      profile = seed.profile ?? "me@example.com";
+      rateLimit = seed.rateLimit ?? null;
       log.length = 0;
       return send(res, 200, { ok: true });
     }
     log.push(`${req.method} ${url.pathname}${url.search}`);
     if (req.headers.authorization !== "Bearer test-gmail-token") return send(res, 401, { error: { message: "bad token" } });
     if (req.method !== "GET") return send(res, 405, { error: { message: "read-only fake" } });
+    if (rateLimit === "429") return send(res, 429, { error: { code: 429, message: "Too many requests", errors: [{ reason: "rateLimitExceeded" }] } });
+    if (rateLimit === "403")
+      return send(res, 403, { error: { code: 403, message: "User-rate limit exceeded", errors: [{ reason: "userRateLimitExceeded" }] } });
+    if (url.pathname === "/users/me/profile") return send(res, 200, { emailAddress: profile, messagesTotal: 0, threadsTotal: threads.size });
 
     if (url.pathname === "/users/me/threads") {
       const q = url.searchParams.get("q") ?? "";

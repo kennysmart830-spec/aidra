@@ -1,3 +1,5 @@
+import { clockTime, localDate } from "./calendar";
+
 /**
  * Mail sorting (part 1.2, groundwork): the four inbox buckets, the rules that
  * sort the obvious threads for free, and the prompt and answer checks for the
@@ -70,6 +72,8 @@ export interface SortContext {
   now: Date;
   /** Days without an answer before a thread you wrote last is due a chase (default 3). */
   waitingAfterDays?: number;
+  /** The user's time zone, for dates and times shown to the model (default UTC). */
+  timeZone?: string;
 }
 
 const DAY_MS = 86_400_000;
@@ -82,9 +86,23 @@ const NO_REPLY = /^(no[-_.]?reply|do[-_.]?not[-_.]?reply|donotreply|notification
 
 /** Machine mail that can still be urgent (security, money, deadlines): left to the model, never filed away by a rule. */
 const MAYBE_URGENT =
-  /\b(security|sign[- ]?in|log[- ]?in|verif(y|ication)|code|password|suspicious|fraud|alert|declined|failed|overdue|past due|final notice|expir(es|ing|ed)|action required|urgent)\b/i;
+  /\b(security|sign[- ]?in|log[- ]?in|verif(y|ication)|code|password|reset|suspicious|unusual|fraud|breach|alert|locked|suspended|disabled|one[- ]?time|otp|2fa|declined|failed|payment|invoice|refund|due|overdue|past due|deadline|final notice|expir(es|ing|ed)|cancell?ed|delayed|action required|urgent)\b/i;
 
-const BULK_LABELS = new Set(["CATEGORY_PROMOTIONS", "CATEGORY_SOCIAL", "CATEGORY_UPDATES", "CATEGORY_FORUMS"]);
+/**
+ * True when the newest message's subject or preview looks like it could
+ * matter now (security, money, deadlines, travel changes). Such machine mail
+ * is never filed away by a rule, and falls back to Act now.
+ */
+export function looksUrgent(thread: MailThread): boolean {
+  const last = thread.messages[thread.messages.length - 1];
+  return Boolean(last && (MAYBE_URGENT.test(last.subject) || MAYBE_URGENT.test(last.snippet)));
+}
+
+/**
+ * Gmail categories that mean bulk mail by themselves. Not Updates or Forums:
+ * Gmail files flight changes, bank notices and deliveries under Updates.
+ */
+const BULK_LABELS = new Set(["CATEGORY_PROMOTIONS", "CATEGORY_SOCIAL"]);
 
 /** True when a message was sent in bulk (a newsletter, a mailing list, marketing). */
 export function isBulk(m: MailMessage): boolean {
@@ -105,15 +123,18 @@ export function isNoReply(m: MailMessage): boolean {
 /**
  * The free first pass. Returns a sort for threads the rules are sure about,
  * or null to leave the thread to the model:
- * - you wrote last: Waiting on (due a chase after `waitingAfterDays`);
+ * - you wrote last (to someone else): Waiting on (due a chase after
+ *   `waitingAfterDays`); a note only to yourself is left to the model;
  * - newsletters, mailing lists and marketing: Read later;
  * - no-reply senders and automatic replies: Read later, unless the subject
- *   looks like it could matter now (security, payments, deadlines).
+ *   or preview looks like it could matter now (security, payments, deadlines).
  */
 export function sortByRules(thread: MailThread, ctx: SortContext): MailSort | null {
   const last = thread.messages[thread.messages.length - 1];
   if (!last) return null;
-  if (isSelf(last.from, ctx)) {
+  const recipients = [...last.to, ...last.cc];
+  const noteToSelf = recipients.length === 0 || recipients.every((a) => isSelf(a, ctx));
+  if (isSelf(last.from, ctx) && !noteToSelf) {
     const days = Math.floor((ctx.now.getTime() - last.sentAt.getTime()) / DAY_MS);
     const after = ctx.waitingAfterDays ?? 3;
     const chaseDue = days >= after;
@@ -127,22 +148,33 @@ export function sortByRules(thread: MailThread, ctx: SortContext): MailSort | nu
       chaseDue,
     };
   }
-  if (isBulk(last) && !MAYBE_URGENT.test(last.subject)) {
+  if (isSelf(last.from, ctx)) return null; // a note to yourself: the model decides
+  const urgent = looksUrgent(thread);
+  if (isBulk(last) && !urgent) {
     return { threadId: thread.id, bucket: "read_later", reason: "A newsletter or mailing list.", source: "rule" };
   }
-  if (isNoReply(last) && !MAYBE_URGENT.test(last.subject)) {
+  if (isNoReply(last) && !urgent) {
     return { threadId: thread.id, bucket: "read_later", reason: "An automatic message; no one reads replies.", source: "rule" };
   }
   return null;
 }
 
 /**
- * When the model's answer is missing or unusable: a thread written to the
- * user directly goes to Reply (so nothing personal is hidden), anything else
- * to Read later. The reason says Aidra couldn't sort it.
+ * When the model's answer is missing or unusable: machine mail held back
+ * because it looked urgent goes to Act now; a thread written to the user
+ * directly goes to Reply (so nothing personal is hidden); anything else to
+ * Read later. The reason says Aidra couldn't sort it.
  */
 export function fallbackSort(thread: MailThread, ctx: SortContext): MailSort {
   const last = thread.messages[thread.messages.length - 1];
+  // Machine mail the rules held back because it looked urgent: better seen today.
+  if (last && (isBulk(last) || isNoReply(last)) && looksUrgent(thread))
+    return {
+      threadId: thread.id,
+      bucket: "act_now",
+      reason: "Aidra couldn't sort this one and it may be urgent, so please take a look.",
+      source: "fallback",
+    };
   const toUser = Boolean(last && last.to.some((a) => isSelf(a, ctx)));
   return {
     threadId: thread.id,
@@ -184,13 +216,18 @@ export function triageSystemPrompt(): string {
 
 /** The threads for the model to sort, as one message. Shows the last few messages of each, shortened. */
 export function triageUserPrompt(threads: readonly MailThread[], ctx: SortContext & { userName: string }): string {
-  const lines = [`The user is ${ctx.userName} (${ctx.userEmails.join(", ")}). Today is ${ctx.now.toISOString().slice(0, 10)}.`, ""];
+  const tz = ctx.timeZone ?? "UTC";
+  const when = (d: Date) => `${localDate(d, tz)} ${clockTime(d, tz)}`;
+  const lines = [
+    `The user is ${ctx.userName} (${ctx.userEmails.join(", ")}). It is now ${when(ctx.now)} in the user's time zone (${tz}); times below are in that zone too.`,
+    "",
+  ];
   for (const t of threads) {
     lines.push(`<thread id="${quoted(t.id, 100)}">`, `Subject: ${quoted(t.subject, 200)}`);
     for (const m of t.messages.slice(-MAX_MESSAGES_SHOWN)) {
       const from = isSelf(m.from, ctx) ? "the user" : who(m.from);
       const to = m.to.map((a) => (isSelf(a, ctx) ? "the user" : who(a))).join(", ");
-      lines.push(`- ${m.sentAt.toISOString().slice(0, 16).replace("T", " ")} UTC, from ${from} to ${to || "(no one listed)"}: ${quoted(m.snippet, MAX_SNIPPET)}`);
+      lines.push(`- ${when(m.sentAt)}, from ${from} to ${to || "(no one listed)"}: ${quoted(m.snippet, MAX_SNIPPET)}`);
     }
     lines.push("</thread>");
   }

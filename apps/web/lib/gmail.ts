@@ -30,10 +30,15 @@ export class GmailApiError extends Error {
   constructor(
     public status: number,
     message: string,
+    /** True when Gmail asked Aidra to slow down (a rate limit), not a lost connection. */
+    public rateLimited = false,
   ) {
     super(message);
   }
 }
+
+/** Gmail's reasons for refusing because of too many requests (it sends them as 403 or 429). */
+const RATE_LIMIT_REASONS = new Set(["rateLimitExceeded", "userRateLimitExceeded"]);
 
 /** The user's Google account row, if it has read access to Gmail. */
 export async function gmailAccount(userId: string): Promise<{ id: string; accountId: string } | null> {
@@ -58,8 +63,11 @@ async function accessToken(userId: string): Promise<string> {
 async function gmail<T>(userId: string, path: string): Promise<T> {
   const token = await accessToken(userId);
   const res = await fetch(`${API}${path}`, { headers: { authorization: `Bearer ${token}` }, cache: "no-store" });
-  const body = (await res.json().catch(() => ({}))) as { error?: { message?: string } } & T;
+  const body = (await res.json().catch(() => ({}))) as { error?: { message?: string; errors?: { reason?: string }[] } } & T;
   if (!res.ok) {
+    const rateLimited =
+      res.status === 429 || (res.status === 403 && (body.error?.errors ?? []).some((e) => RATE_LIMIT_REASONS.has(e.reason ?? "")));
+    if (rateLimited) throw new GmailApiError(res.status, "Gmail is busy just now. Please try again in a minute.", true);
     if (res.status === 401 || res.status === 403) throw new GmailNotConnected();
     throw new GmailApiError(res.status, body.error?.message ?? `Gmail error ${res.status}`);
   }
@@ -136,6 +144,12 @@ export function fromGmail(m: GmailMessage): MailMessage & { body?: string } {
     },
     ...(body ? { body } : {}),
   };
+}
+
+/** The address of the connected Gmail account (it can differ from the Aidra sign-in email). */
+export async function gmailAddress(userId: string): Promise<string> {
+  const profile = await gmail<{ emailAddress?: string }>(userId, "/users/me/profile");
+  return profile.emailAddress ?? "";
 }
 
 /**

@@ -3,7 +3,7 @@ import { MAIL_BUCKET_LABELS, sortThreads, type MailBucket, type MailSort } from 
 import { eq } from "drizzle-orm";
 import { askClaudeOnce } from "./assistant-server";
 import { db, schema } from "./db";
-import { listRecentThreads } from "./gmail";
+import { gmailAddress, listRecentThreads } from "./gmail";
 
 export interface SortedThread {
   id: string;
@@ -26,10 +26,16 @@ export interface SortedThread {
  * isn't connected.
  */
 export async function sortedInbox(userId: string, { days = 7, max = 30 } = {}): Promise<SortedThread[]> {
-  const [user] = await db.select({ name: schema.users.name, email: schema.users.email }).from(schema.users).where(eq(schema.users.id, userId));
+  const [user] = await db
+    .select({ name: schema.users.name, email: schema.users.email, timeZone: schema.users.timeZone })
+    .from(schema.users)
+    .where(eq(schema.users.id, userId));
   if (!user) return [];
-  const threads = await listRecentThreads(userId, { days, max });
-  const sorts = await sortThreads(threads, { userEmails: [user.email], userName: user.name || user.email, now: new Date() }, (system, text) =>
+  // Both addresses count as the user: the Aidra sign-in email and the connected Gmail address, which can differ.
+  const [mailbox, threads] = await Promise.all([gmailAddress(userId), listRecentThreads(userId, { days, max })]);
+  const userEmails = [...new Set([user.email, mailbox].filter(Boolean).map((e) => e.toLowerCase()))];
+  const ctx = { userEmails, userName: user.name || user.email, now: new Date(), timeZone: user.timeZone };
+  const sorts = await sortThreads(threads, ctx, (system, text) =>
     askClaudeOnce({ userId, job: "triage", system, user: text }),
   );
   return threads.map((t, i) => {

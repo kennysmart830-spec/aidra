@@ -18,7 +18,10 @@ export async function GET() {
   } catch (error) {
     if (error instanceof GmailNotConnected)
       return Response.json({ error: "Gmail isn’t connected.", code: "gmail_not_connected" }, { status: 409 });
-    if (error instanceof GmailApiError) return Response.json({ error: `Gmail said: ${error.message}` }, { status: 502 });
+    if (error instanceof GmailApiError)
+      return error.rateLimited
+        ? Response.json({ error: error.message, code: "gmail_busy" }, { status: 503, headers: { "retry-after": "60" } })
+        : Response.json({ error: `Gmail said: ${error.message}` }, { status: 502 });
     console.error(error);
     return Response.json({ error: "Something went wrong reading your mail. Please try again." }, { status: 500 });
   }
