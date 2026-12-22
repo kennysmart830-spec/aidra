@@ -147,5 +147,9 @@ log = await calls();
 check("…and OpenRouter isn't asked again until it resets", !log.some((c) => c.service === "openrouter"), log.map((c) => `${c.service}:${c.model}`).join(","));
 await mode({ gemini: "ok", openrouter: "ok" });
 
+// 8. Honest wording: with free AI services connected, sign-in says so
+const signInPage = await (await fetch(base + "/sign-in")).text();
+check("the sign-in page says plainly that free AI services may see chat (never email or calendar)", signInPage.includes("free AI services") && signInPage.includes("Your email and calendar are never sent to them"));
+
 console.log(failures === 0 ? "ALL PASSED" : `${failures} FAILED`);
 process.exit(failures === 0 ? 0 : 1);

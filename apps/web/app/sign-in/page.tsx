@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { AuthCard } from "@/components/AuthCard";
 import { Logo, LogoMark } from "@/components/Logo";
+import { chatMayReachTrainingBrain, TRAINING_NOTE } from "@/lib/assistant-server";
 import { googleSignInConfigured } from "@/lib/auth";
 import { currentSession } from "@/lib/session";
 import styles from "./sign-in.module.css";
@@ -53,7 +54,11 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
         <div className={styles.mobileLogo}>
           <Logo size={36} />
         </div>
-        <AuthCard googleEnabled={googleSignInConfigured} initialMode={mode === "create" ? "create" : "sign-in"} />
+        <AuthCard
+          googleEnabled={googleSignInConfigured}
+          initialMode={mode === "create" ? "create" : "sign-in"}
+          {...(chatMayReachTrainingBrain() ? { aiNote: TRAINING_NOTE } : {})}
+        />
         <a className={styles.demo} href="/">
           Explore the demo first
         </a>

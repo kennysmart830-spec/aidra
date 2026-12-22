@@ -50,6 +50,18 @@ const GATEWAY_URL = testAi ?? "https://ai-gateway.vercel.sh";
 const OPENROUTER_URL = testAi ? `${testAi}/openrouter` : "https://openrouter.ai/api/v1";
 const GEMINI_URL = testAi ? `${testAi}/gemini` : "https://generativelanguage.googleapis.com/v1beta/openai";
 
+/**
+ * True when a chat message may be answered by an AI service that can use it to
+ * improve its models (Gemini's free tier, OpenRouter's free models), so the
+ * app says so plainly. Email and calendar content never goes to these.
+ */
+export function chatMayReachTrainingBrain(): boolean {
+  return shifts().some((b) => b.trainsOnData);
+}
+
+export const TRAINING_NOTE =
+  "While Aidra is in early testing, some chat messages may be answered by free AI services (Google Gemini, OpenRouter) that can use them to improve their models. Your email and calendar are never sent to them.";
+
 /** "shifts" when at least one AI service is connected, "demo" otherwise. */
 export type BrainMode = "shifts" | "demo";
 

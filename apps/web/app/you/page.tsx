@@ -3,6 +3,7 @@ import { AppShell } from "@/components/AppShell";
 import { AccountActions } from "@/components/AccountActions";
 import { DevicesList } from "@/components/DevicesList";
 import { SettingsForm } from "@/components/SettingsForm";
+import { chatMayReachTrainingBrain, TRAINING_NOTE } from "@/lib/assistant-server";
 import { getProfile } from "@/lib/profile";
 import { currentSession } from "@/lib/session";
 import styles from "./you.module.css";
@@ -74,6 +75,7 @@ export default async function YouPage() {
           Everything Aidra knows about you belongs to you. Aidra never trains AI
           on it.
         </p>
+        {chatMayReachTrainingBrain() ? <p className={styles.lead}>{TRAINING_NOTE}</p> : null}
         <AccountActions />
       </section>
     </AppShell>
