@@ -171,12 +171,13 @@ The first version people use every day: calendar, inbox, reminders, calls and a 
 - [x] Groundwork, no screen yet: reminder timing: quiet hours from your sleep and wake hours (a non-urgent reminder waits until you wake; an urgent one goes at once), snooze for 10 minutes, an hour or until morning (the coming wake-up), done (a repeating reminder moves to its next time; one missed for days catches up to its latest time); reminders API and the reminders table (migration 0005, new columns only)
 - [ ] Reminders for you, as phone notifications (needs your Expo access token)
 - [ ] Recurring tasks (every Monday, monthly), on the Tasks screen (design on the canvas first)
-- [ ] Promises found in your email become tasks ("I'll send it Friday")
+- [x] Groundwork, no screen yet: promises you made in your sent mail (last 7 days) become suggested tasks, one "Needs you" card each ("Add a task: Send the deck to Ada by Friday 25 December?"), quoting your own words; due days worked out from when you sent it ("Friday" = the Friday after); no date when unclear; others' promises and quoted replies ignored; each email read by Claude Haiku once; approving adds the task. Needs Gmail access to run
+- [ ] Promises found in your email become tasks, on the Tasks screen (design on the canvas first)
 - [ ] Reminders to chosen people by email ("remind Ada and Femi, not the whole team")
 
 **Done when:** nothing you promised slips through for two weeks of real use.
 
-**Tested:** 21 task and reminder rule tests, including clock changes in London and New York, the 31st in February and 29 February; reminders end-to-end, 24 of 24 checks (`apps/web/scripts/reminders-e2e.mjs`), including quiet hours, urgent reminders, snooze, repeating reminders and other users' reminders.
+**Tested:** 21 task and reminder rule tests, including clock changes in London and New York, the 31st in February and 29 February; reminders end-to-end, 24 of 24 checks (`apps/web/scripts/reminders-e2e.mjs`), including quiet hours, urgent reminders, snooze, repeating reminders and other users' reminders. 16 promise rule tests; promises end-to-end against a fake Gmail and fake AI, 17 of 17 checks (`apps/web/scripts/promises-e2e.mjs`), including others' promises, quoted replies, invented quotes, bad AI answers and the AI being down.
 
 ### 1.4 Calls
 

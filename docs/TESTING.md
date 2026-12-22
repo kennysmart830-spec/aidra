@@ -108,6 +108,19 @@ The test switch (`AIDRA_TEST_GMAIL_API`, `AIDRA_TEST_GMAIL_TOKEN`) only works ag
 of each sorting request is recorded in `ai_usage` with job `triage`:
 `select job, model, input_tokens, output_tokens, cost_usd from ai_usage where job = 'triage';`
 
+## Promises in sent mail
+
+Uses the same set-up as "Mail sorting" above (fake Gmail on 4477, fake AI on 4466, the mail test user and the
+calendar test user), and migration 0006:
+
+```bash
+node scripts/promises-e2e.mjs
+```
+
+It checks which sent messages are read (last 7 days, both of the user's addresses), that each goes to the AI once,
+the cards and their due days, approving one, and the safe paths (bad answer, invented quote, AI down). Gmail is
+only read. The cost of each request is in `ai_usage` with job `extract`.
+
 ## Reminders
 
 Checks the reminders groundwork: quiet hours, urgent reminders, snooze, repeating reminders and privacy.

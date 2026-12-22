@@ -2,7 +2,67 @@
 
 Read this first. Update it at the end of every session (see "Handoff rule" in `CLAUDE.md`).
 
-## Latest session: Tasks and reminders groundwork (part 1.3)
+## Latest session: promises in sent mail become suggested tasks (part 1.3)
+
+- **Date:** 22 December 2026 (main Claude session, asked by Claude Duet)
+- **Branch:** `duet/aidra-promises`, made from `duet/aidra-task-rules` (holds pull requests #1, #2 and #3's work;
+  merge those first). Not merged; Duet opens the draft pull request.
+- **Checklist:** `docs/CHECKLIST.md` 1.3 updated ("groundwork, no screen yet").
+
+### What was done
+
+- `packages/core/src/promises.ts` (16 tests in `promises.test.ts`):
+  - `ownText()`: the user's own words in a reply (cuts "On … wrote:" in one or two lines, "-----Original
+    Message-----", Outlook "From:/Sent:" blocks, and "> " lines).
+  - Prompt for Claude Haiku: promises the user made, not others'; email text is data; `<` and `>` replaced as in
+    mail.ts; the model gives each promise's exact quote and the exact "when" words.
+  - `parsePromisesAnswer()`: strict. The quote must really be in the user's own words in that message (so
+    nothing is invented, and promises in quoted replies are refused); "when" must be in the message too, or
+    it's ignored; at most 5 per message; an answer that isn't the JSON asked for gives `null`.
+  - `resolveDue()` in code, from the sent day in the user's time zone: today / tonight / end of day, tomorrow,
+    a weekday (the first after the sent day), end of the week (not when sent at the weekend), end of the month,
+    in N days / weeks, "5 January" / "January 5th" (next year if already past). Anything unclear ("next week",
+    "next Friday", "soon", 05/01, "the 5th") gives no due date.
+  - `isStale()`: promises due more than 7 days ago are dropped; undated ones stay.
+  - Card: "Add a task: Send the deck to Ada by Friday 25 December?", with the user's own words as the detail
+    ("You wrote to Ada: “I'll send the deck by Friday.”"); the due day isn't said twice. `promiseKey()` per
+    message and promise; the task is due at 17:00 local on its day.
+- `listSentMessages()` in `apps/web/lib/gmail.ts` (read-only: messages labelled SENT, last 7 days, with bodies).
+- **Migration 0006**: a new table `processed_messages` (user, job, message id), so each sent message goes to the
+  AI once. Nothing else in the database changes.
+- `apps/web/lib/promises-server.ts` and `POST /api/mail/promises`: reads the user's sent mail (both addresses),
+  skips messages already read, asks Claude Haiku in batches of 10 (job "extract", cost in `ai_usage`), and puts
+  each promise in "Needs you" (asked once ever, by key). If the AI can't answer, or answers badly, there are no
+  cards and those messages are read again next time. Approving adds the task (new proposal kind `task.create`
+  in `calendar-actions.ts`), with source `email:<messageId>`, logged as activity; other devices hear of it.
+- Tests: fake Gmail serves sent mail; the fake AI finds "I'll …" sentences (modes "bad" and "invent");
+  `scripts/promises-e2e.mjs` 17 checks.
+
+### Where it stopped, and the exact next step
+
+1. Merge order: #1, #2, #3, then this one. **Apply migrations 0004, 0005 and 0006 to Neon** with the merges.
+2. Needs Gmail access (owner's step) before it can run for real; then a daily job can call it.
+3. Tasks screen design on the canvas.
+
+### Broken, half-finished or untested
+
+- Not run against real Gmail or the real Claude (no Gmail access yet; the AI Gateway needs a card).
+- Due dates are read only from the user's words, in English; other phrasings give no due date (by design).
+- `task.create` lives in `calendar-actions.ts` with the other approval kinds; it may deserve its own file when
+  tasks grow.
+
+### Commands
+
+```bash
+pnpm install
+pnpm typecheck && pnpm test && pnpm --filter @aidra/web build   # 130 tests
+```
+
+End-to-end tests (local PostgreSQL on port 5433 with migrations 0000–0006; fake Google, Gmail and AI): see
+`docs/TESTING.md` — `api-e2e.mjs` 25 (demo mode), `calendar-e2e.mjs` 31, `assistant-calendar-e2e.mjs` 21,
+`brain-e2e.mjs` 10, `gmail-e2e.mjs` 25, `reminders-e2e.mjs` 24, `promises-e2e.mjs` 17.
+
+## Earlier session: Tasks and reminders groundwork (part 1.3)
 
 - **Date:** 22 December 2026 (main Claude session, asked by Claude Duet)
 - **Branch:** `duet/aidra-task-rules`, made from `duet/aidra-inbox-rules` (holds pull requests #1 and #2's work
