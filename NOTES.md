@@ -73,6 +73,12 @@ also needs a design), and declining invites that land on focus time (needs invit
 - Voice: the phone has no voice input yet, so "by voice" will use this same path once voice is built.
 - Duplicate check limits: two identical requests at the very same moment could both get through (no database
   lock), and an event added with a slightly different title or time counts as a new one.
+- Web Today, signed in, was checked by loading the page from the running app (fake Google Calendar, no real
+  keys) and reading what it shows; no real browser could run in the cloud session (browser downloads are
+  blocked there), so nothing was clicked or looked at on screen. It showed both new "Needs you" cards ("End
+  Planning at 18:50?" and a clash card that moves Team sync, not the focus block), "Protected by Aidra" on the
+  focus block, and after approving the break, Planning showed "50 min" and the cards cleared. Still worth a
+  look in a real browser, and the phone Today screen signed in is still untested.
 - Focus time is only "protected" by Aidra's own suggestions: Google can still accept a meeting invite over it.
 - In this cloud session all the work went onto the same branch as the first part (the session may push only to
   this branch), so the one pull request holds all four parts, in separate commits.
