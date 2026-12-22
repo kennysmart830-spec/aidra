@@ -29,9 +29,14 @@ type RepeatChoice = "once" | "daily" | "weekdays" | "weekly" | "monthly";
 const when = (iso: string, timeZone: string) =>
   new Intl.DateTimeFormat(undefined, { timeZone, weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
 
-/** Today's date and the next whole hour, in the user's time zone, for the form's starting values. */
+/**
+ * The form's starting values, in the user's time zone: the next whole hour,
+ * or 9:00 tomorrow when that would be late at night or early morning.
+ */
 function startValues(timeZone: string) {
-  const next = new Date(Math.ceil(Date.now() / 3_600_000) * 3_600_000);
+  let next = new Date(Math.ceil(Date.now() / 3_600_000) * 3_600_000);
+  const hour = Number(new Intl.DateTimeFormat("en-GB", { timeZone, hour: "2-digit", hourCycle: "h23" }).format(next));
+  if (hour >= 21 || hour < 7) next = new Date(next.getTime() + (((9 - hour + 24) % 24) || 24) * 3_600_000);
   const parts = Object.fromEntries(
     new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
       .formatToParts(next)

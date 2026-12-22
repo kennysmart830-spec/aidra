@@ -46,6 +46,7 @@ export async function POST(request: Request) {
     timeZone: profile?.timeZone ?? "UTC",
     history,
     userText: text,
+    outcome: { usedPrivateData: false },
   };
 
   const finish = async (full: string) => {
@@ -56,6 +57,8 @@ export async function POST(request: Request) {
       text: replyText,
       ...(plan ? { plan } : {}),
       at: new Date().toISOString(),
+      // Read the user's mail or calendar: never shown to an AI service that may train on data.
+      ...(replyRequest.outcome.usedPrivateData ? { private: true } : {}),
     };
     await appendSyncEvent(userId, { entity: "message", entityId: assistantMessageId, op: "upsert", data: { ...reply } }, null);
     return reply;

@@ -30,6 +30,13 @@ export interface Brain {
    * model answers at once when one fails or isn't available on the account).
    */
   backups: string[];
+  /**
+   * True when the service may use what it is sent to train or improve its
+   * models (Gemini's free tier, OpenRouter's free models). Google's user-data
+   * policy forbids sending Gmail or Calendar content to such a brain, so these
+   * only ever see the conversation and the user's own reminders and tasks.
+   */
+  trainsOnData: boolean;
 }
 
 /** True for brains whose models Aidra rotates through itself, one request per model. */
@@ -106,7 +113,7 @@ export function brainShifts(
 ): Brain[] {
   const shifts: Brain[] = [];
   if (env.ANTHROPIC_API_KEY) {
-    shifts.push({ id: "anthropic", kind: "anthropic", label: "Claude (Anthropic)", model: mainModel, backups: [] });
+    shifts.push({ id: "anthropic", kind: "anthropic", label: "Claude (Anthropic)", model: mainModel, backups: [], trainsOnData: false });
   }
   // On Vercel (VERCEL=1) the deployment's own sign-in token also opens the Gateway.
   if (env.AI_GATEWAY_API_KEY || env.VERCEL) {
@@ -116,40 +123,73 @@ export function brainShifts(
       label: "Claude (AI Gateway)",
       model: gatewayModelId(mainModel),
       backups: [],
+      trainsOnData: false,
     });
   }
   if (env.GEMINI_API_KEY) {
     const [first, ...rest] = listFrom(env.AIDRA_GEMINI_MODELS, GEMINI_MODELS);
-    shifts.push({ id: "gemini", kind: "gemini", label: "Google Gemini", model: first!, backups: rest });
+        // Gemini's free tier may train on what it's sent; a key with billing on (AIDRA_GEMINI_PAID=1) doesn't.
+    shifts.push({ id: "gemini", kind: "gemini", label: "Google Gemini", model: first!, backups: rest, trainsOnData: env.AIDRA_GEMINI_PAID !== "1" });
   }
   if (env.AI_GATEWAY_API_KEY || env.VERCEL) {
     const [first, ...rest] = GATEWAY_BACKUP_MODELS;
-    shifts.push({ id: "gateway-backup", kind: "gateway-backup", label: "Backup models (AI Gateway)", model: first, backups: rest });
+    shifts.push({ id: "gateway-backup", kind: "gateway-backup", label: "Backup models (AI Gateway)", model: first, backups: rest, trainsOnData: false });
   }
   if (env.OPENROUTER_API_KEY) {
     const [first, ...rest] = listFrom(env.AIDRA_OPENROUTER_MODELS, OPENROUTER_MODELS);
-    shifts.push({ id: "openrouter", kind: "openrouter", label: "OpenRouter (free models)", model: first!, backups: rest });
+        // Free models may train on what they're sent. AIDRA_OPENROUTER_PRIVATE=1 says the owner uses paid models with
+    // training turned off in OpenRouter's privacy settings.
+    const isPrivate = env.AIDRA_OPENROUTER_PRIVATE === "1";
+    shifts.push({ id: "openrouter", kind: "openrouter", label: isPrivate ? "OpenRouter" : "OpenRouter (free models)", model: first!, backups: rest, trainsOnData: !isPrivate });
   }
   return shifts;
 }
 
-/** How long a brain that failed rests before it is tried again. */
+/** How long a brain (or model) that failed rests before it is tried again. */
 export const REST_MS = 60_000;
+/** A model that doesn't exist or isn't on the account rests a day: asking again won't help. */
+export const MISSING_MODEL_REST_MS = 24 * 60 * 60_000;
 
-/** When each brain last failed (milliseconds since 1970). */
+/** When each brain (or "brain:model") may be tried again (milliseconds since 1970). */
 export type BrainHealth = Record<string, number | undefined>;
 
 /**
+ * How long to rest after a failure, from the service's HTTP status:
+ * 400/403/404 on one model means that model is missing or not on the account
+ * (a day); OpenRouter's 429 means the account's free daily allowance is used
+ * up, so the whole shift rests until it resets (`resetAt`, else midnight UTC);
+ * anything else, a minute.
+ */
+export function restUntil(
+  failure: { status?: number; kind: BrainKind; resetAt?: number; scope: "model" | "shift" },
+  now: number,
+): { until: number; wholeShift: boolean } {
+  const { status, kind, scope } = failure;
+  if (kind === "openrouter" && status === 429) {
+    const midnight = Date.UTC(new Date(now).getUTCFullYear(), new Date(now).getUTCMonth(), new Date(now).getUTCDate() + 1);
+    const reset = failure.resetAt && failure.resetAt > now && failure.resetAt - now <= 25 * 60 * 60_000 ? failure.resetAt : midnight;
+    return { until: reset, wholeShift: true };
+  }
+  if (scope === "model" && (status === 400 || status === 403 || status === 404)) return { until: now + MISSING_MODEL_REST_MS, wholeShift: false };
+  return { until: now + REST_MS, wholeShift: false };
+}
+
+/** True while a brain (or "brain:model") is resting. */
+export const isResting = (health: BrainHealth, id: string, now: number) => (health[id] ?? 0) > now;
+
+/** A rest longer than this (a missing model, a used-up daily allowance) means: don't try it at all. */
+export const LONG_REST_MS = 10 * 60_000;
+
+/**
  * The order to try the shifts in for this request: rested brains first,
- * strongest first; resting brains after them as a last resort, so a request
- * is never refused while any brain might answer.
+ * strongest first; brains on a short rest after them as a last resort, so a
+ * request is never refused while any brain might answer. Brains on a long rest
+ * (asking again can't help until then) are left out.
  */
 export function shiftOrder(shifts: Brain[], health: BrainHealth, now: number): Brain[] {
-  const resting = (b: Brain) => {
-    const failedAt = health[b.id];
-    return failedAt !== undefined && now - failedAt < REST_MS;
-  };
-  return [...shifts.filter((b) => !resting(b)), ...shifts.filter(resting)];
+  const resting = (b: Brain) => isResting(health, b.id, now);
+  const longRest = (b: Brain) => (health[b.id] ?? 0) - now > LONG_REST_MS;
+  return [...shifts.filter((b) => !resting(b)), ...shifts.filter((b) => resting(b) && !longRest(b))];
 }
 
 /**

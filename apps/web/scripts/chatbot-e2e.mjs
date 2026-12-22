@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 // End-to-end test of the chatbot with Gemini and OpenRouter (free models): model rotation, and real
 // tools (reminders, tasks, mail) on every brain. See docs/TESTING.md.
 // Needs: the app running with GEMINI_API_KEY and OPENROUTER_API_KEY set (any value) and AIDRA_TEST_AI_URL
@@ -47,8 +48,11 @@ check("models the account can't use are skipped, the next one answers", reply ==
 await mode({}); // clears the call log, keeps the modes
 reply = await say("And now?");
 log = await calls();
-check("…and a model that failed rests for a minute (not asked again)", log.length === 1 && log[0]?.model === "gemini-2.5-flash", log.map((c) => c.model).join(","));
+check("…and a model that failed isn't asked again", log.length === 1 && log[0]?.model === "gemini-2.5-flash", log.map((c) => c.model).join(","));
 await mode({ unavailable: [] });
+reply = await say("And now, with those models back?");
+log = await calls();
+check("…a model that doesn't exist on the account rests a day, not a minute", log.length === 1 && log[0]?.model === "gemini-2.5-flash", log.map((c) => c.model).join(","));
 
 // 3. Real tools through Gemini
 reply = await say(tool("create_reminder", { title: "Call the bank", at: `${tomorrow}T10:00` }));
@@ -84,10 +88,41 @@ const activity = (await (await api("/api/activity")).json()).activity;
 check("Activity lists what the chatbot did", activity.some((a) => a.summary.startsWith("Reminder set: Call the bank") && a.kind === "did") && activity.some((a) => a.summary.startsWith("Task added: Send the Q1 deck")), JSON.stringify(activity.map((a) => a.summary)));
 check("…but not what the user did themselves", !activity.some((a) => a.summary.includes("Water the plants") || a.summary.includes("Stand-up")));
 
-// 4. Mail tools when Gmail is connected
-await say("Hello", mailToken);
+// 4. Privacy: free tiers may train on what they're sent, so they never get Gmail or Calendar content
+await mode({});
+await say("What's in my inbox?", mailToken);
 log = await calls();
-check("a user with Gmail gets the mail tools", log.at(-1)?.tools.includes("inbox_overview") && log.at(-1)?.tools.includes("find_promises"), JSON.stringify(log.at(-1)?.tools));
+check(
+  "a user with Gmail gets no mail tools on a free brain",
+  log.length === 1 && !log[0].tools.includes("inbox_overview") && !log[0].tools.includes("find_promises") && log[0].tools.includes("create_reminder"),
+  JSON.stringify(log[0]?.tools),
+);
+check("…and the brain is told it can't read the mail in this reply", log[0]?.system.includes("can't read it in this reply"));
+const mailConversation = crypto.randomUUID();
+const mailUser = "55555555-5555-4555-8555-555555555555";
+const addMessage = (data) =>
+  execFileSync("psql", [
+    "-q", "-h", "127.0.0.1", "-p", "5433", "-U", "postgres", "-d", "aidra_test", "-c",
+    // The same numbering the app uses (users.sync_seq).
+    `with next as (update users set sync_seq = sync_seq + 1 where id = '${mailUser}' returning sync_seq)
+     insert into sync_events (user_id, seq, entity, entity_id, op, data)
+       select '${mailUser}', next.sync_seq, 'message', gen_random_uuid()::text, 'upsert', '${JSON.stringify(data).replace(/'/g, "''")}'::jsonb from next`,
+  ]);
+addMessage({ conversationId: mailConversation, role: "user", text: "Anything from the bank?", at: "2026-01-01T09:00:00Z" });
+addMessage({ conversationId: mailConversation, role: "assistant", text: "Yes: Zenith Bank wrote about your loan of 4 million naira.", private: true, at: "2026-01-01T09:00:05Z" });
+await mode({});
+await fetch(base + "/api/assistant?stream=0", {
+  method: "POST",
+  headers: { "content-type": "application/json", authorization: `Bearer ${mailToken}` },
+  body: JSON.stringify({ conversationId: mailConversation, text: "Thanks. Remind me to call them." }),
+});
+log = await calls();
+const history = log[0]?.history.join(" | ") ?? "";
+check(
+  "an earlier reply that used the mail is withheld from a free brain",
+  history.includes("Anything from the bank?") && !history.includes("Zenith") && history.includes("withheld from this AI service"),
+  history,
+);
 
 // 5. Gemini down: OpenRouter's free models take over
 await mode({ gemini: "down" });
@@ -100,6 +135,17 @@ await mode({ gemini: "ok" });
 const status = await (await fetch(base + "/api/brain")).json();
 check("brain status lists Gemini and OpenRouter", status.shifts?.some((s) => s.label === "Google Gemini") && status.shifts?.some((s) => s.label.startsWith("OpenRouter")), JSON.stringify(status.shifts?.map((s) => s.label)));
 check("…and checks their tool calls", status.shifts?.filter((s) => s.working).every((s) => s.detail.includes("(tool call worked)")), JSON.stringify(status.shifts));
+
+// 7. OpenRouter's free daily allowance used up: the whole shift rests until it resets
+await mode({ gemini: "down", openrouter: "cap" });
+await say("Hello again");
+log = await calls();
+check("OpenRouter's daily cap stops the rotation at once (one request, not six)", log.filter((c) => c.service === "openrouter").length === 1, log.map((c) => `${c.service}:${c.model}`).join(","));
+await mode({ gemini: "down", openrouter: "ok" });
+await say("And again");
+log = await calls();
+check("…and OpenRouter isn't asked again until it resets", !log.some((c) => c.service === "openrouter"), log.map((c) => `${c.service}:${c.model}`).join(","));
+await mode({ gemini: "ok", openrouter: "ok" });
 
 console.log(failures === 0 ? "ALL PASSED" : `${failures} FAILED`);
 process.exit(failures === 0 ? 0 : 1);

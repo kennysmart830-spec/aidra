@@ -89,14 +89,14 @@ await aiMode({ claude: "ok", gemini: "ok", openrouter: "ok" });
 r = await summary("travel");
 check("…and it is tried again once the AI is back", r.body.status === "ready" && r.body.cached === false, JSON.stringify(r.body));
 
-// 6. With Claude down, a free brain (OpenRouter here) writes the summary
+// 6. With Claude down, the free brains (which may train on what they're sent) never see the mail
 threads = threads.map((t) => (t.id === "travel" ? { ...t, messages: [...t.messages, { ...m("t6", "Ada <ada@example.com>", "Travel note 6.", 0.2), subject: "Travel" }] } : t));
 await seed();
 await fetch(fakeAi + "/__mode", { method: "POST", body: JSON.stringify({}) });
 await aiMode({ claude: "down", summary: "ok" });
 r = await summary("travel");
-const freeCalls = (await (await fetch(fakeAi + "/__log")).json()).filter((c) => c.summary);
-check("with Claude down, a free brain writes the summary", r.body.status === "ready" && freeCalls.at(-1)?.service === "openrouter", JSON.stringify(r.body) + " " + JSON.stringify(freeCalls.map((c) => c.service)));
+const freeCalls = (await (await fetch(fakeAi + "/__log")).json()).filter((c) => c.service === "openrouter" || c.service === "gemini");
+check("with Claude down, no free brain is sent the mail: no summary just now", r.body.status === "unavailable" && freeCalls.length === 0, JSON.stringify(r.body) + " " + JSON.stringify(freeCalls.map((c) => c.service)));
 await aiMode({ claude: "ok" });
 
 // 7. Read-only

@@ -14,6 +14,8 @@ import {
   gatewayModelId,
   joinContinuation,
   modelForJob,
+  REST_MS,
+  restUntil,
   rotatesModels,
   shiftOrder,
   type AiJob,
@@ -43,10 +45,7 @@ const IDLE_TIMEOUT_MS = 20_000;
  * Test seam: against a local test database only, AIDRA_TEST_AI_URL points
  * every brain at a fake AI service (scripts/fake-ai.mjs).
  */
-const testAi =
-  process.env.AIDRA_TEST_AI_URL && /@(localhost|127\.0\.0\.1)[:/]/.test(process.env.DATABASE_URL ?? "")
-    ? process.env.AIDRA_TEST_AI_URL
-    : null;
+const testAi = process.env.AIDRA_TEST_AI_URL && /@(localhost|127\.0\.0\.1)[:/]/.test(process.env.DATABASE_URL ?? "") ? process.env.AIDRA_TEST_AI_URL : null;
 const GATEWAY_URL = testAi ?? "https://ai-gateway.vercel.sh";
 const OPENROUTER_URL = testAi ? `${testAi}/openrouter` : "https://openrouter.ai/api/v1";
 const GEMINI_URL = testAi ? `${testAi}/gemini` : "https://generativelanguage.googleapis.com/v1beta/openai";
@@ -72,7 +71,11 @@ let directClient: Anthropic | null = null;
 async function claudeClient(brain: Brain): Promise<Anthropic> {
   // No automatic retries: the next shift takes over at once instead.
   if (brain.kind === "anthropic") return (directClient ??= new Anthropic({ maxRetries: 0 }));
-  return new Anthropic({ authToken: await gatewayToken(), baseURL: GATEWAY_URL, maxRetries: 0 });
+  return new Anthropic({
+    authToken: await gatewayToken(),
+    baseURL: GATEWAY_URL,
+    maxRetries: 0,
+  });
 }
 
 async function gatewayToken(): Promise<string> {
@@ -84,7 +87,10 @@ interface BrainInput {
   messages: Anthropic.MessageParam[];
   maxTokens: number;
   /** Tools this reply may use, and how to run them. */
-  tools?: { definitions: readonly Anthropic.Tool[]; run(name: string, input: Record<string, unknown>): Promise<ToolRun> };
+  tools?: {
+    definitions: readonly Anthropic.Tool[];
+    run(name: string, input: Record<string, unknown>): Promise<ToolRun>;
+  };
 }
 
 interface BrainResult {
@@ -125,7 +131,11 @@ async function* runClaude(brain: Brain, input: BrainInput): AsyncGenerator<strin
   const controller = new AbortController();
   const watch = quietWatch(() => controller.abort(new QuietError("No answer in time")));
   const messages = [...input.messages];
-  const usage: TokenUsage = { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0 };
+  const usage: TokenUsage = {
+    inputTokens: 0,
+    outputTokens: 0,
+    cacheReadTokens: 0,
+  };
   try {
     for (let round = 0; ; round++) {
       // The tools stay the same on every round: Claude's thinking is tied to the
@@ -139,7 +149,10 @@ async function* runClaude(brain: Brain, input: BrainInput): AsyncGenerator<strin
           system: input.system,
           messages,
           ...(input.tools
-            ? { tools: [...input.tools.definitions], ...(lastRound ? { tool_choice: { type: "none" as const } } : {}) }
+            ? {
+                tools: [...input.tools.definitions],
+                ...(lastRound ? { tool_choice: { type: "none" as const } } : {}),
+              }
             : {}),
           thinking: { type: "between_tools" },
           output_config: { effort: "low" },
@@ -160,14 +173,24 @@ async function* runClaude(brain: Brain, input: BrainInput): AsyncGenerator<strin
 
       const calls = final.content.filter((b): b is Anthropic.ToolUseBlock => b.type === "tool_use");
       if (final.stop_reason !== "tool_use" || calls.length === 0 || !input.tools || lastRound) {
-        return { model: brain.model, usage, refused: final.stop_reason === "refusal", toolRounds: round };
+        return {
+          model: brain.model,
+          usage,
+          refused: final.stop_reason === "refusal",
+          toolRounds: round,
+        };
       }
       // Run the tools one at a time (a change may depend on the look-up before it).
       const results: Anthropic.ToolResultBlockParam[] = [];
       for (const call of calls) {
         const run = await input.tools!.run(call.name, (call.input ?? {}) as Record<string, unknown>);
         watch.touch();
-        results.push({ type: "tool_result", tool_use_id: call.id, content: run.result, ...(run.isError ? { is_error: true } : {}) });
+        results.push({
+          type: "tool_result",
+          tool_use_id: call.id,
+          content: run.result,
+          ...(run.isError ? { is_error: true } : {}),
+        });
       }
       // Claude's whole turn goes back unchanged, thinking blocks included (the API requires it).
       messages.push({ role: "assistant", content: final.content }, { role: "user", content: results });
@@ -183,30 +206,66 @@ interface ToolCallDelta {
   index?: number;
   id?: string;
   function?: { name?: string; arguments?: string };
+  /** Gemini 3: { google: { thought_signature } }, which must go back with the call on the next round. */
+  extra_content?: Record<string, unknown>;
 }
 
 interface ChatChunk {
   model?: string;
-  choices?: { delta?: { content?: string | null; tool_calls?: ToolCallDelta[] }; finish_reason?: string | null }[];
-  usage?: { prompt_tokens?: number; completion_tokens?: number; prompt_tokens_details?: { cached_tokens?: number } };
+  choices?: {
+    delta?: { content?: string | null; tool_calls?: ToolCallDelta[] };
+    finish_reason?: string | null;
+  }[];
+  usage?: {
+    prompt_tokens?: number;
+    completion_tokens?: number;
+    prompt_tokens_details?: { cached_tokens?: number };
+  };
   error?: { message?: string };
 }
 
 type ChatMessage =
   | { role: "system" | "user"; content: string }
-  | { role: "assistant"; content: string | null; tool_calls?: { id: string; type: "function"; function: { name: string; arguments: string } }[] }
+  | {
+      role: "assistant";
+      content: string | null;
+      tool_calls?: {
+        id: string;
+        type: "function";
+        function: { name: string; arguments: string };
+        extra_content?: Record<string, unknown>;
+      }[];
+    }
   | { role: "tool"; tool_call_id: string; content: string };
 
 /** Where an OpenAI-compatible brain is, and its key. */
 async function chatEndpoint(brain: Brain): Promise<{ url: string; key: string }> {
-  if (brain.kind === "gateway-backup") return { url: `${GATEWAY_URL}/v1/chat/completions`, key: await gatewayToken() };
-  if (brain.kind === "gemini") return { url: `${GEMINI_URL}/chat/completions`, key: process.env.GEMINI_API_KEY as string };
-  return { url: `${OPENROUTER_URL}/chat/completions`, key: process.env.OPENROUTER_API_KEY as string };
+  if (brain.kind === "gateway-backup")
+    return {
+      url: `${GATEWAY_URL}/v1/chat/completions`,
+      key: await gatewayToken(),
+    };
+  if (brain.kind === "gemini")
+    return {
+      url: `${GEMINI_URL}/chat/completions`,
+      key: process.env.GEMINI_API_KEY as string,
+    };
+  return {
+    url: `${OPENROUTER_URL}/chat/completions`,
+    key: process.env.OPENROUTER_API_KEY as string,
+  };
 }
 
 /** The same tools, in the OpenAI function-calling shape that Gemini, OpenRouter and the Gateway take. */
 function chatTools(defs: readonly Anthropic.Tool[]) {
-  return defs.map((t) => ({ type: "function" as const, function: { name: t.name, description: t.description ?? "", parameters: t.input_schema } }));
+  return defs.map((t) => ({
+    type: "function" as const,
+    function: {
+      name: t.name,
+      description: t.description ?? "",
+      parameters: t.input_schema,
+    },
+  }));
 }
 
 /**
@@ -220,10 +279,17 @@ async function* runChatModel(brain: Brain, model: string, input: BrainInput): As
   const watch = quietWatch(() => controller.abort(new QuietError("No answer in time")));
   const messages: ChatMessage[] = [
     { role: "system", content: input.system },
-    ...input.messages.map((m) => ({ role: m.role, content: typeof m.content === "string" ? m.content : "" })),
+    ...input.messages.map((m) => ({
+      role: m.role,
+      content: typeof m.content === "string" ? m.content : "",
+    })),
   ];
   const tools = input.tools ? chatTools(input.tools.definitions) : undefined;
-  const usage: TokenUsage = { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0 };
+  const usage: TokenUsage = {
+    inputTokens: 0,
+    outputTokens: 0,
+    cacheReadTokens: 0,
+  };
   let servedBy = model;
   try {
     for (let round = 0; ; round++) {
@@ -249,13 +315,13 @@ async function* runChatModel(brain: Brain, model: string, input: BrainInput): As
       });
       if (!response.ok || !response.body) {
         const detail = await response.text().catch(() => "");
-        throw new BrainHttpError(response.status, detail.slice(0, 200));
+        throw new BrainHttpError(response.status, detail.slice(0, 200), resetTime(response.headers.get("x-ratelimit-reset")));
       }
       const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
       let buffer = "";
       let text = "";
       let finish: string | null = null;
-      const calls = new Map<number, { id: string; name: string; args: string }>();
+      const calls = new Map<number, { id: string; name: string; args: string; extra?: Record<string, unknown> }>();
       for (;;) {
         const { value, done } = await reader.read();
         if (done) break;
@@ -276,11 +342,15 @@ async function* runChatModel(brain: Brain, model: string, input: BrainInput): As
             yield piece;
           }
           for (const [i, d] of (choice?.delta?.tool_calls ?? []).entries()) {
-            const slot = d.index ?? i;
+            // Gemini may leave out `index` and send each call whole: a new id or name then starts a new call.
+            let slot = d.index ?? Math.max(0, calls.size - 1) + i;
+            const current = calls.get(slot);
+            if (d.index === undefined && current && ((d.id && current.id && d.id !== current.id) || (d.function?.name && current.name))) slot = calls.size;
             const call = calls.get(slot) ?? { id: "", name: "", args: "" };
             if (d.id) call.id = d.id;
             if (d.function?.name) call.name += d.function.name;
             if (d.function?.arguments) call.args += d.function.arguments;
+            if (d.extra_content) call.extra = { ...call.extra, ...d.extra_content };
             calls.set(slot, call);
           }
           if (choice?.finish_reason) finish = choice.finish_reason;
@@ -296,23 +366,43 @@ async function* runChatModel(brain: Brain, model: string, input: BrainInput): As
       // Some services end a tool round with finish_reason "stop"; the tool calls themselves decide.
       if (!input.tools || lastRound || toolCalls.length === 0) return { model: servedBy, usage, toolRounds: round };
       void finish;
-      const withIds = toolCalls.map((c, i) => ({ ...c, id: c.id || `call_${round}_${i}` }));
+      const withIds = toolCalls.map((c, i) => ({
+        ...c,
+        id: c.id || `call_${round}_${i}`,
+      }));
       messages.push({
         role: "assistant",
-        content: text || null,
-        tool_calls: withIds.map((c) => ({ id: c.id, type: "function" as const, function: { name: c.name, arguments: c.args || "{}" } })),
+        // Gemini refuses a tool-call turn that also carries text; the text was already shown to the user.
+        content: brain.kind === "gemini" ? null : text || null,
+        tool_calls: withIds.map((c) => ({
+          id: c.id,
+          type: "function" as const,
+          function: { name: c.name, arguments: c.args || "{}" },
+          // Sent back exactly as received (Gemini 3's thought signature).
+          ...(c.extra ? { extra_content: c.extra } : {}),
+        })),
       });
       for (const c of withIds) {
         let args: Record<string, unknown> = {};
         try {
           args = c.args ? (JSON.parse(c.args) as Record<string, unknown>) : {};
         } catch {
-          messages.push({ role: "tool", tool_call_id: c.id, content: JSON.stringify({ error: "The tool input wasn't valid JSON. Try again." }) });
+          messages.push({
+            role: "tool",
+            tool_call_id: c.id,
+            content: JSON.stringify({
+              error: "The tool input wasn't valid JSON. Try again.",
+            }),
+          });
           continue;
         }
         const run = await input.tools.run(c.name, args);
         watch.touch();
-        messages.push({ role: "tool", tool_call_id: c.id, content: run.result });
+        messages.push({
+          role: "tool",
+          tool_call_id: c.id,
+          content: run.result,
+        });
       }
       if (text) yield "\n\n";
     }
@@ -352,7 +442,10 @@ async function* runChatCompletions(brain: Brain, input: BrainInput): AsyncGenera
         }
       : undefined;
     try {
-      const run = runChatModel(brain, candidate.model, { ...input, ...(tools ? { tools } : {}) });
+      const run = runChatModel(brain, candidate.model, {
+        ...input,
+        ...(tools ? { tools } : {}),
+      });
       for (;;) {
         const step = await run.next();
         if (step.done) {
@@ -363,7 +456,14 @@ async function* runChatCompletions(brain: Brain, input: BrainInput): AsyncGenera
         yield step.value;
       }
     } catch (error) {
-      health[candidate.id] = Date.now();
+      const http = error instanceof BrainHttpError ? error : null;
+      const r = restUntil({ kind: brain.kind, scope: "model", ...(http ? { status: http.status, resetAt: http.resetAt } : {}) }, Date.now());
+      if (r.wholeShift) {
+        // OpenRouter's free allowance is per account: every model is out until it resets.
+        rest(brain.id, r.until);
+        throw error;
+      }
+      rest(candidate.id, r.until);
       if (started || acted) throw error;
       lastError = error;
       console.error(`${brain.label} model ${candidate.model} failed, trying the next:`, error instanceof Error ? error.message : error);
@@ -376,15 +476,27 @@ class BrainHttpError extends Error {
   constructor(
     readonly status: number,
     detail: string,
+    /** When the service's allowance resets (OpenRouter's X-RateLimit-Reset), in milliseconds. */
+    readonly resetAt?: number,
   ) {
     super(`HTTP ${status}${detail ? `: ${detail}` : ""}`);
   }
 }
 
+/** OpenRouter sends the reset time in milliseconds; some services send seconds. */
+function resetTime(header: string | null): number | undefined {
+  const n = Number(header);
+  if (!header || !Number.isFinite(n) || n <= 0) return undefined;
+  return n < 1e12 ? n * 1000 : n;
+}
+
+/** Rests a brain (or "brain:model") until `until`, never shortening a longer rest already set. */
+function rest(id: string, until: number) {
+  health[id] = Math.max(health[id] ?? 0, until);
+}
+
 function runBrain(brain: Brain, input: BrainInput): AsyncGenerator<string, BrainResult> {
-  return brain.kind === "anthropic" || brain.kind === "gateway-claude"
-    ? runClaude(brain, input)
-    : runChatCompletions(brain, input);
+  return brain.kind === "anthropic" || brain.kind === "gateway-claude" ? runClaude(brain, input) : runChatCompletions(brain, input);
 }
 
 /** The conversation so far, oldest first, from the user's sync log. */
@@ -404,10 +516,13 @@ export async function conversationHistory(userId: string, conversationId: string
 }
 
 /** Turns stored messages into an alternating user/assistant list that starts with the user. */
-function toApiMessages(history: ChatMessageData[], latestUserText: string, context: string): Anthropic.MessageParam[] {
+/** What a brain that may train on data sees instead of a reply that used the user's email or calendar. */
+const WITHHELD = "[An earlier reply about the user's email or calendar, withheld from this AI service for privacy.]";
+
+function toApiMessages(history: ChatMessageData[], latestUserText: string, context: string, { withholdPrivate = false } = {}): Anthropic.MessageParam[] {
   const turns: { role: "user" | "assistant"; text: string }[] = [];
   for (const m of history) {
-    const text = m.text.slice(0, MAX_CHARS);
+    const text = withholdPrivate && m.private ? WITHHELD : m.text.slice(0, MAX_CHARS);
     const last = turns[turns.length - 1];
     if (last && last.role === m.role) last.text += `\n\n${text}`;
     else turns.push({ role: m.role, text });
@@ -416,7 +531,11 @@ function toApiMessages(history: ChatMessageData[], latestUserText: string, conte
   // The newest user message carries the current date and time.
   const lastTurn = turns[turns.length - 1];
   if (lastTurn && lastTurn.role === "user") lastTurn.text = `${context}\n\n${latestUserText.slice(0, MAX_CHARS)}`;
-  else turns.push({ role: "user", text: `${context}\n\n${latestUserText.slice(0, MAX_CHARS)}` });
+  else
+    turns.push({
+      role: "user",
+      text: `${context}\n\n${latestUserText.slice(0, MAX_CHARS)}`,
+    });
   return turns.map((t) => ({ role: t.role, content: t.text }));
 }
 
@@ -440,6 +559,8 @@ export interface ReplyRequest {
   timeZone: string;
   history: ChatMessageData[]; // includes the new user message as the last item
   userText: string;
+  /** Filled in while the reply runs: whether it used Gmail or Calendar content (the saved reply is then marked private). */
+  outcome?: { usedPrivateData: boolean };
 }
 
 /**
@@ -455,39 +576,82 @@ export async function* streamReply(req: ReplyRequest): AsyncGenerator<string> {
     return;
   }
 
-  // Every brain gets the tools: reminders and tasks always; the calendar and mail when connected.
-  const [calendar, mail] = await Promise.all([hasCalendar(req.userId).catch(() => false), gmailAccount(req.userId).then(Boolean).catch(() => false)]);
-  const system = assistantSystemPrompt({
+  // Every brain gets the reminder and task tools. The calendar and mail tools (when connected) go only to
+  // brains that don't train on what they're sent: Google's user-data policy forbids sending Gmail or Calendar
+  // content to the others (see Brain.trainsOnData).
+  const [calendar, mail] = await Promise.all([
+    hasCalendar(req.userId).catch(() => false),
+    gmailAccount(req.userId)
+      .then(Boolean)
+      .catch(() => false),
+  ]);
+  const base = {
     assistantName: req.assistantName,
     userName: req.userName,
     timeZone: req.timeZone,
-    calendar: calendar ? "tools" : "not_connected",
     organiser: true,
+  };
+  const privateSystem = assistantSystemPrompt({
+    ...base,
+    calendar: calendar ? "tools" : "not_connected",
     mail: mail ? "tools" : "not_connected",
   });
-  const messages = toApiMessages(req.history.slice(0, -1), req.userText, contextLine(new Date(), req.timeZone));
+  const publicSystem = assistantSystemPrompt({
+    ...base,
+    calendar: calendar ? "unavailable" : "not_connected",
+    mail: mail ? "unavailable" : "not_connected",
+  });
+  const context = contextLine(new Date(), req.timeZone);
+  const privateMessages = toApiMessages(req.history.slice(0, -1), req.userText, context);
+  const publicMessages = toApiMessages(req.history.slice(0, -1), req.userText, context, { withholdPrivate: true });
   /** Changes made (or sent to Needs you) during this reply. */
   const acted: string[] = [];
-  const definitions = [...(calendar ? CALENDAR_TOOLS : []), ...REMINDER_TOOLS, ...TASK_TOOLS, ...(mail ? MAIL_TOOLS : [])] as readonly Anthropic.Tool[];
-  const tools: BrainInput["tools"] = {
-    definitions,
-    async run(name, input) {
-      const run = isAssistantTool(name)
-        ? await runAssistantTool(req.userId, req.timeZone, name, input)
-        : await runCalendarTool(req.userId, req.timeZone, name, input);
-      if (run.acted) acted.push(run.acted);
-      return run;
-    },
+  /** True once a calendar or mail tool ran: what was said may hold private content. */
+  let usedPrivateData = false;
+  const toolsFor = (privateData: boolean): BrainInput["tools"] => {
+    const definitions = [
+      ...(privateData && calendar ? CALENDAR_TOOLS : []),
+      ...REMINDER_TOOLS,
+      ...TASK_TOOLS,
+      ...(privateData && mail ? MAIL_TOOLS : []),
+    ] as readonly Anthropic.Tool[];
+    return {
+      definitions,
+      run: async (name, input) => {
+        // Only tools this brain was offered run (a brain that may train never reaches the calendar or mail).
+        const offered = definitions.some((d) => d.name === name);
+        if (!offered)
+          return {
+            result: JSON.stringify({ error: `Unknown tool ${name}.` }),
+            isError: true,
+          };
+        const isPrivate = !REMINDER_TOOLS.some((t) => t.name === name) && !TASK_TOOLS.some((t) => t.name === name);
+        if (isPrivate) {
+          usedPrivateData = true;
+          if (req.outcome) req.outcome.usedPrivateData = true;
+        }
+        const run = isAssistantTool(name)
+          ? await runAssistantTool(req.userId, req.timeZone, name, input)
+          : await runCalendarTool(req.userId, req.timeZone, name, input);
+        if (run.acted) acted.push(run.acted);
+        return run;
+      },
+    };
   };
+  const privateTools = toolsFor(true);
+  const publicTools = toolsFor(false);
 
   let said = "";
   for (const brain of order) {
     const continuing = said.length > 0;
+    // A reply that read the user's mail or calendar is never handed to a brain that may train on it.
+    if (usedPrivateData && brain.trainsOnData) continue;
+    const system = brain.trainsOnData ? publicSystem : privateSystem;
     const input: BrainInput = {
       system: continuing ? `${system}\n\n${continuationNote(said)}` : system,
-      messages,
+      messages: brain.trainsOnData ? publicMessages : privateMessages,
       maxTokens: MAX_TOKENS,
-      tools,
+      tools: brain.trainsOnData ? publicTools : privateTools,
     };
     // When carrying on, hold back the first words to drop any repeated opening.
     let held = continuing ? "" : null;
@@ -523,7 +687,7 @@ export async function* streamReply(req: ReplyRequest): AsyncGenerator<string> {
       else if (result.refused) yield* afterRefusal(req, input, said);
       return;
     } catch (error) {
-      health[brain.id] = Date.now();
+      rest(brain.id, Date.now() + REST_MS);
       console.error(`AI shift "${brain.label}" failed, handing over:`, error instanceof Error ? error.message : error);
       // Never hand over after something was changed: the next brain might do it twice.
       if (acted.length > 0) {
@@ -556,7 +720,10 @@ async function* afterRefusal(req: ReplyRequest, input: BrainInput, said: string)
   if (said.trim().length === 0) {
     try {
       const client = gateway
-        ? new Anthropic({ authToken: await gatewayToken(), baseURL: GATEWAY_URL })
+        ? new Anthropic({
+            authToken: await gatewayToken(),
+            baseURL: GATEWAY_URL,
+          })
         : (directClient ??= new Anthropic());
       const retry = await client.messages.create({
         model,
@@ -597,7 +764,13 @@ let lastCheck: { at: number; result: BrainStatus } | null = null;
 
 /** A harmless tool for the status check. */
 const STATUS_TOOLS: NonNullable<BrainInput["tools"]> = {
-  definitions: [{ name: "ping", description: "Returns the word ready.", input_schema: { type: "object", properties: {} } }],
+  definitions: [
+    {
+      name: "ping",
+      description: "Returns the word ready.",
+      input_schema: { type: "object", properties: {} },
+    },
+  ],
   run: async () => ({ result: "ready", isError: false }),
 };
 
@@ -607,7 +780,13 @@ const STATUS_TOOLS: NonNullable<BrainInput["tools"]> = {
  */
 export async function checkBrain(): Promise<BrainStatus> {
   const all = shifts();
-  if (all.length === 0) return { mode: "demo", working: false, detail: "No AI connected; demo replies.", shifts: [] };
+  if (all.length === 0)
+    return {
+      mode: "demo",
+      working: false,
+      detail: "No AI connected; demo replies.",
+      shifts: [],
+    };
   if (lastCheck && Date.now() - lastCheck.at < 10 * 60_000) return lastCheck.result;
   const results = await Promise.all(
     all.map(async (brain): Promise<ShiftStatus> => {
@@ -617,7 +796,12 @@ export async function checkBrain(): Promise<BrainStatus> {
         // trip as Aidra uses it (for Claude: its turn and thinking sent back).
         const run = runBrain(brain, {
           system: "You are a status check.",
-          messages: [{ role: "user", content: "Call the ping tool once, then reply with the single word it returned." }],
+          messages: [
+            {
+              role: "user",
+              content: "Call the ping tool once, then reply with the single word it returned.",
+            },
+          ],
           maxTokens: 200,
           tools: STATUS_TOOLS,
         });
@@ -628,7 +812,11 @@ export async function checkBrain(): Promise<BrainStatus> {
         }
         const rounds = step.value.toolRounds ?? 0;
         const toolNote = rounds > 0 ? " (tool call worked)" : " (no tool call made)";
-        return { label: brain.label, working: true, detail: `${step.value.model} answered: ${text.trim().slice(0, 30)}${toolNote}` };
+        return {
+          label: brain.label,
+          working: true,
+          detail: `${step.value.model} answered: ${text.trim().slice(0, 30)}${toolNote}`,
+        };
       } catch (error) {
         return { label: brain.label, working: false, detail: explain(error) };
       }
@@ -646,8 +834,7 @@ export async function checkBrain(): Promise<BrainStatus> {
 }
 
 function explain(error: unknown): string {
-  const status =
-    error instanceof Anthropic.APIError ? error.status : error instanceof BrainHttpError ? error.status : undefined;
+  const status = error instanceof Anthropic.APIError ? error.status : error instanceof BrainHttpError ? error.status : undefined;
   // The service's own reason, shortened (it never contains the key).
   const reason = error instanceof Error ? ` (${error.message.replace(/\s+/g, " ").slice(0, 160)})` : "";
   if (status === 402) return `No credit on this account yet.${reason}`;
@@ -667,17 +854,12 @@ export class NoBrainAvailable extends Error {
 /**
  * A one-off Claude request for a background job (e.g. "triage": sorting mail),
  * on the model chosen for that job in packages/core/src/models.ts. Claude
- * first (direct, then the Gateway; no thinking, low effort), then the free
- * brains (Gemini, OpenRouter's free models). Records the cost under the job's
+ * first (direct, then the Gateway; no thinking, low effort), then Gemini or
+ * OpenRouter only when they don't train on data (a paid Gemini key, or private
+ * OpenRouter models): these jobs read the user's mail. Records the cost under the job's
  * name. Throws NoBrainAvailable when nothing answers, so the caller can fall back.
  */
-export async function askClaudeOnce(req: {
-  userId: string;
-  job: AiJob;
-  system: string;
-  user: string;
-  maxTokens?: number;
-}): Promise<string> {
+export async function askClaudeOnce(req: { userId: string; job: AiJob; system: string; user: string; maxTokens?: number }): Promise<string> {
   const model = modelForJob(req.job, process.env);
   const claude = shiftOrder(shifts(), health, Date.now()).filter((b) => b.kind === "anthropic" || b.kind === "gateway-claude");
   for (const brain of claude) {
@@ -688,7 +870,13 @@ export async function askClaudeOnce(req: {
         {
           model: wire,
           max_tokens: req.maxTokens ?? 2000,
-          system: [{ type: "text", text: req.system, cache_control: { type: "ephemeral" } }],
+          system: [
+            {
+              type: "text",
+              text: req.system,
+              cache_control: { type: "ephemeral" },
+            },
+          ],
           messages: [{ role: "user", content: req.user }],
           thinking: { type: "disabled" },
           output_config: { effort: "low" },
@@ -701,19 +889,24 @@ export async function askClaudeOnce(req: {
       await recordUsage(
         req.userId,
         wire,
-        { inputTokens: reply.usage.input_tokens + cacheWrite, outputTokens: reply.usage.output_tokens, cacheReadTokens: cacheRead },
+        {
+          inputTokens: reply.usage.input_tokens + cacheWrite,
+          outputTokens: reply.usage.output_tokens,
+          cacheReadTokens: cacheRead,
+        },
         req.job,
       ).catch((e) => console.error("Could not record AI usage:", e));
       if (reply.stop_reason === "refusal") throw new NoBrainAvailable();
       return reply.content.map((b) => (b.type === "text" ? b.text : "")).join("");
     } catch (error) {
       if (error instanceof NoBrainAvailable) throw error;
-      health[brain.id] = Date.now();
+      rest(brain.id, Date.now() + REST_MS);
       console.error(`AI shift "${brain.label}" failed for ${req.job}:`, error instanceof Error ? error.message : error);
     }
   }
-  // Without Claude, the free brains (Gemini, then OpenRouter's free models) do the job.
-  const free = shiftOrder(shifts(), health, Date.now()).filter(rotatesModels);
+  // Without Claude, Gemini or OpenRouter do the job, but only where they don't train on what they're sent:
+  // these jobs read the user's mail (Google's user-data policy). Free tiers never see it.
+  const free = shiftOrder(shifts(), health, Date.now()).filter((b) => rotatesModels(b) && !b.trainsOnData);
   for (const brain of free) {
     try {
       const run = runChatCompletions(brain, {
@@ -733,7 +926,7 @@ export async function askClaudeOnce(req: {
       delete health[brain.id];
       if (text.trim()) return text;
     } catch (error) {
-      health[brain.id] = Date.now();
+      rest(brain.id, Date.now() + REST_MS);
       console.error(`AI shift "${brain.label}" failed for ${req.job}:`, error instanceof Error ? error.message : error);
     }
   }

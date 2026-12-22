@@ -175,9 +175,27 @@ http
     if (chat) {
       const service = chat[1] === "v1" ? "backup" : chat[1];
       const continuing = data.messages[0].content.includes("<reply_so_far>");
-      log.push({ service, model: data.model, models: data.models, continuing, tools: (data.tools ?? []).map((t) => t.function.name), toolChoice: data.tool_choice });
+      log.push({
+        service, model: data.model, models: data.models, continuing, tools: (data.tools ?? []).map((t) => t.function.name), toolChoice: data.tool_choice,
+        system: String(data.messages[0].content),
+        history: data.messages.filter((m) => m.role === "user" || m.role === "assistant").map((m) => m.content ?? ""),
+      });
       if (mode[service] === "auth") return json(res, 401, { error: { message: "bad key" } });
       if (mode[service] === "down") return json(res, 503, { error: { message: "down" } });
+      // OpenRouter's free daily allowance used up (per account; resets at the time in the header).
+      if (mode[service] === "cap") {
+        res.writeHead(429, { "content-type": "application/json", "x-ratelimit-reset": String(Date.now() + 3 * 3600_000) });
+        return res.end(JSON.stringify({ error: { message: "Rate limit exceeded: free-models-per-day" } }));
+      }
+      // Gemini 3, as Google documents it: every tool call sent back must carry the thought signature it came
+      // with (tool_calls[].extra_content.google.thought_signature), and a tool-call turn may not carry text.
+      if (service === "gemini") {
+        for (const m of data.messages.filter((m) => m.role === "assistant" && m.tool_calls)) {
+          if (m.tool_calls.some((c) => c.extra_content?.google?.thought_signature !== `sig-${c.function.name}`))
+            return json(res, 400, { error: { message: "Function call is missing a thought_signature in functionCall parts." } });
+          if (m.content) return json(res, 400, { error: { message: "A function call turn may not include text." } });
+        }
+      }
       // A model that isn't available on the account (e.g. not on the free tier): every model whose name is in
       // mode.unavailable fails, so the rotation moves on.
       if ((mode.unavailable ?? []).includes(data.model)) return json(res, 404, { error: { message: `model ${data.model} not found` } });
@@ -197,8 +215,15 @@ http
         return res.end();
       }
       if (data.tools && ask && data.tools.some((t) => t.function.name === ask[1]) && last.role !== "tool" && data.tool_choice !== "none") {
-        chunk({ tool_calls: [{ index: 0, id: `call_${log.length}`, type: "function", function: { name: ask[1], arguments: "" } }] });
-        chunk({ tool_calls: [{ index: 0, function: { arguments: ask[2] } }] }, { finish_reason: "tool_calls" });
+        if (service === "gemini") {
+          // Gemini: a short note, then the whole call in one piece, no index, with its thought signature;
+          // the round ends with finish_reason "stop".
+          chunk({ content: "One moment. " });
+          chunk({ tool_calls: [{ id: `call_${log.length}`, type: "function", function: { name: ask[1], arguments: ask[2] }, extra_content: { google: { thought_signature: `sig-${ask[1]}` } } }] }, { finish_reason: "stop" });
+        } else {
+          chunk({ tool_calls: [{ index: 0, id: `call_${log.length}`, type: "function", function: { name: ask[1], arguments: "" } }] });
+          chunk({ tool_calls: [{ index: 0, function: { arguments: ask[2] } }] }, { finish_reason: "tool_calls" });
+        }
         res.write("data: [DONE]\n\n");
         return res.end();
       }

@@ -28,7 +28,7 @@
 
 /* Dark mode: the same roles, darker paper, a lighter evergreen so it stays readable (AA) on dark cards. */
 :root[data-theme="dark"] {
-  --paper: #121417;
+  --paper: #0f1012;
   --card: #1b1e22;
   --border: #2e3238;
   --divider: #25292e;
@@ -37,8 +37,8 @@
   --ink-secondary: #c8c5be;
   --ink-body: #dcd9d2;
   --ink-muted: #a2a6ad;
-  --evergreen: #3f9b80;
-  --evergreen-pressed: #56b394;
+  --evergreen: #54b495;
+  --evergreen-pressed: #6cc4a6;
   --evergreen-tint: #1f3530;
   --brass: #c9a15c;
   --needs-bg: #2b2417;
