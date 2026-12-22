@@ -6,6 +6,8 @@ We work through one part at a time, in order, and tick each item only when it wo
 
 This file mirrors the "Build checklist" tab of the [live plan](https://claude.ai/artifact/BAFgfCzG9YfKgZAsNHwZZV). Keep both up to date.
 
+**Status, 22 December 2026:** everything built so far is merged and live on https://aidra-one.vercel.app (pull requests #1 to #5, live database up to migration 0007). The AI still gives demo replies until a card is added on Vercel's AI Gateway page; Gmail features wait for Gmail access on the Google consent screen; phone notifications wait for an Expo access token.
+
 ## Planning
 
 - [x] Product idea, name (Aidra) and other name options
@@ -150,10 +152,10 @@ The first version people use every day: calendar, inbox, reminders, calls and a 
 ### 1.2 Inbox
 
 - [ ] Connect Gmail (needs your step: add Gmail read access to the Google Cloud consent screen; then Aidra asks for it)
-- [x] Groundwork, no screen yet: read-only Gmail reader (recent inbox threads, one thread); nothing in the mailbox can be changed
-- [x] Groundwork, no screen yet: sorting rules: newsletters and no-reply mail go to Read later (unless its subject or preview looks urgent: security, payments, deadlines, travel changes), threads you wrote last to someone else go to Waiting on, due a chase after 3 days; Claude Haiku sorts the rest, with a safe fallback when its answer is unusable (urgent-looking machine mail to Act now, mail written to you to Reply); both your sign-in email and your Gmail address count as you; cost recorded per user
+- [x] Groundwork, no screen yet (live since 22 December): read-only Gmail reader (recent inbox threads, one thread); nothing in the mailbox can be changed
+- [x] Groundwork, no screen yet (live since 22 December): sorting rules: newsletters and no-reply mail go to Read later (unless its subject or preview looks urgent: security, payments, deadlines, travel changes), threads you wrote last to someone else go to Waiting on, due a chase after 3 days; Claude Haiku sorts the rest, with a safe fallback when its answer is unusable (urgent-looking machine mail to Act now, mail written to you to Reply); both your sign-in email and your Gmail address count as you; cost recorded per user
 - [ ] Sort mail into Act now, Reply, Waiting on, Read later, on the Inbox screen (design on the canvas first)
-- [x] Groundwork, no screen yet: short summaries of long threads (4 or more messages, or a long read): 1 to 3 plain sentences and what's asked of you; every name, date and amount must be in the thread, or there's no summary; kept per thread, so an unchanged thread is never summarised twice; Claude Haiku, cost recorded. Needs Gmail access to run
+- [x] Groundwork, no screen yet (live since 22 December): short summaries of long threads (4 or more messages, or a long read): 1 to 3 plain sentences and what's asked of you; every name, date and amount must be in the thread, or there's no summary; kept per thread, so an unchanged thread is never summarised twice; Claude Haiku, cost recorded. Needs Gmail access to run
 - [ ] Thread summaries on the Inbox screen (design on the canvas first)
 - [ ] Learn your writing style from your sent mail: greetings, sign-offs, favourite phrases, formality per person
 - [ ] Learn from every edit you make to a draft
@@ -168,11 +170,11 @@ The first version people use every day: calendar, inbox, reminders, calls and a 
 
 ### 1.3 Tasks and reminders
 
-- [x] Groundwork, no screen yet: repeat rules (daily, every N days, weekdays, weekly on chosen days, every N weeks, monthly on a day or "the last Friday", yearly), with an end date or a number of times, in plain words ("every Monday at 9:00"); the time stays put across clock changes, and the 31st falls on the last day of shorter months
-- [x] Groundwork, no screen yet: reminder timing: quiet hours from your sleep and wake hours (a non-urgent reminder waits until you wake; an urgent one goes at once), snooze for 10 minutes, an hour or until morning (the coming wake-up), done (a repeating reminder moves to its next time; one missed for days catches up to its latest time); reminders API and the reminders table (migration 0005, new columns only)
+- [x] Groundwork, no screen yet (live since 22 December): repeat rules (daily, every N days, weekdays, weekly on chosen days, every N weeks, monthly on a day or "the last Friday", yearly), with an end date or a number of times, in plain words ("every Monday at 9:00"); the time stays put across clock changes, and the 31st falls on the last day of shorter months
+- [x] Groundwork, no screen yet (live since 22 December): reminder timing: quiet hours from your sleep and wake hours (a non-urgent reminder waits until you wake; an urgent one goes at once), snooze for 10 minutes, an hour or until morning (the coming wake-up), done (a repeating reminder moves to its next time; one missed for days catches up to its latest time); reminders API and the reminders table (migration 0005, new columns only)
 - [ ] Reminders for you, as phone notifications (needs your Expo access token)
 - [ ] Recurring tasks (every Monday, monthly), on the Tasks screen (design on the canvas first)
-- [x] Groundwork, no screen yet: promises you made in your sent mail (last 7 days) become suggested tasks, one "Needs you" card each ("Add a task: Send the deck to Ada by Friday 25 December?"), quoting your own words; due days worked out from when you sent it ("Friday" = the Friday after); no date when unclear; others' promises and quoted replies ignored; each email read by Claude Haiku once; approving adds the task. Needs Gmail access to run
+- [x] Groundwork, no screen yet (live since 22 December): promises you made in your sent mail (last 7 days) become suggested tasks, one "Needs you" card each ("Add a task: Send the deck to Ada by Friday 25 December?"), quoting your own words; due days worked out from when you sent it ("Friday" = the Friday after); no date when unclear; others' promises and quoted replies ignored; each email read by Claude Haiku once; approving adds the task. Needs Gmail access to run
 - [ ] Promises found in your email become tasks, on the Tasks screen (design on the canvas first)
 - [ ] Reminders to chosen people by email ("remind Ada and Femi, not the whole team")
 
@@ -210,7 +212,7 @@ The first version people use every day: calendar, inbox, reminders, calls and a 
 ### 1.7 Cost, speed and reliability
 
 - [x] Route tasks by model: Claude Sonnet 5.5 for conversation, Claude Haiku 5.5 for sorting mail, finding promises and summaries (`packages/core/src/models.ts`)
-- [x] Groundwork, no screen yet: AI cost per user per day and per job, in each user's time zone, and a check for users whose last 30 days passed about $8 (the Personal plan target); internal, for your monitoring only; users see no limits
+- [x] Groundwork, no screen yet (live since 22 December): AI cost per user per day and per job, in each user's time zone, and a check for users whose last 30 days passed about $8 (the Personal plan target); internal, for your monitoring only; users see no limits
 - [ ] Error alerts and uptime monitoring
 - [ ] Replies start in under 2 seconds
 

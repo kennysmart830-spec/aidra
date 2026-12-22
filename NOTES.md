@@ -2,7 +2,23 @@
 
 Read this first. Update it at the end of every session (see "Handoff rule" in `CLAUDE.md`).
 
-## Latest session: thread summaries (1.2) and AI cost per user (1.7)
+## Latest: everything merged and live (22 December 2026, evening)
+
+- **Merged into `main`** with the owner's OK ("Merge everything", given in the Duet chat), in order:
+  #1 calendar actions (`eb1b74d`), #2 Inbox groundwork (`a1f81f3`), #3 tasks and reminders (`5b37d40`),
+  #4 promises (`7401c09`), #5 summaries, AI cost and full data export (`3cab9d1`). Each branch head was the
+  reviewed one (37c8edb, 40539cf, e01d277, a30c247, 38cd85a). `main`'s code is identical to 38cd85a, where every
+  check passed: typecheck, 146 tests (144 core + 2 db), web build, and all eight end-to-end suites.
+- **Live database (Neon "aidra")**: migrations 0004–0007 applied and recorded (`drizzle.__drizzle_migrations` up
+  to id 8). 0004 was applied with #1; 0005–0007 were applied together before the code that uses them was pushed
+  (all additions: new columns with defaults and new tables; no existing rows changed; there were no reminders or
+  open cards yet).
+- **Next step**: the owner looks over everything (remind them). Then: the Inbox and Tasks screens on the design
+  canvas; a sending job for reminders once there's an Expo token.
+- **Waiting on the owner**: a card on Vercel's AI Gateway page (until then the AI gives demo replies); Gmail read
+  access on the Google consent screen (until then the Gmail features answer "not connected"); an Expo access token.
+
+## Earlier session: thread summaries (1.2) and AI cost per user (1.7)
 
 - **Date:** 22 December 2026 (main Claude session, asked by Claude Duet)
 - **Branch:** `duet/aidra-summaries`, made from `duet/aidra-promises` (holds pull requests #1–#4's work; merge those
