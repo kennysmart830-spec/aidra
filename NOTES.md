@@ -2,7 +2,67 @@
 
 Read this first. Update it at the end of every session (see "Handoff rule" in `CLAUDE.md`).
 
-## Latest session: Inbox groundwork (part 1.2)
+## Latest session: Tasks and reminders groundwork (part 1.3)
+
+- **Date:** 22 December 2026 (main Claude session, asked by Claude Duet)
+- **Branch:** `duet/aidra-task-rules`, made from `duet/aidra-inbox-rules` (holds pull requests #1 and #2's work
+  too; merge those first). Not merged; Duet opens the draft pull request.
+- **Checklist:** `docs/CHECKLIST.md` 1.3 updated ("groundwork, no screen yet").
+
+### What was done
+
+- `packages/core/src/tasks.ts` (18 tests in `tasks.test.ts`):
+  - `Repeat` rules: daily (every N days), weekdays, weekly on chosen days (every N weeks, counted from the
+    start's week), monthly on a day number or on "the first … fourth / last <weekday>", yearly; a start day,
+    and an end date (`until`) or a number of times (`count`).
+  - `nextOccurrence(rule, after, timeZone)`, `upcoming()`: wall-clock times in the user's zone, so the time
+    stays put across clock changes. A day a month doesn't have (31st, 29 February) falls on the month's last
+    day. A time the clocks skip moves forward by the skipped hour; a time that happens twice is the second one.
+  - `describeRepeat()`: "every Monday at 9:00", "on the last Friday of each month at 17:00", "every 2 weeks on
+    Monday, Wednesday and Friday at 9:00", "…, until 31 March 2027", "…, 10 times".
+  - `parseRepeat()`: strict check of a rule from outside (the assistant later, the API now).
+  - Reminder timing: `isQuietTime` (sleep hour to wake hour, across midnight or not), `deliveryTime` (non-urgent
+    reminders in quiet hours wait for the next wake-up), `reminderDue`, `nextWake`, `snoozeUntil` (10 minutes,
+    1 hour, or "tomorrow morning" at the wake hour; this morning's if the user is still asleep).
+- **Migration 0005** (`packages/db/migrations/0005_reminder_timing.sql`): new columns on `reminders` only:
+  `urgent` (default false), `repeat` (JSON rule), `task_id` (optional link to a task, set to empty if the task
+  is deleted), `done_at`, and an index. Existing rows are untouched apart from the new columns' defaults. The
+  `tasks.recurrence` text column's comment now says it holds the same JSON rule (it was documented as RFC 5545
+  but never used).
+- `apps/web/lib/reminders-server.ts` and API: `GET/POST /api/reminders`, `POST /api/reminders/:id`
+  (`snooze` with `10m`, `1h` or `morning`; `done`). Each reminder says when it will actually reach the user
+  (`deliverAt`, `heldForQuietHours`, `dueNow`). Changes reach other devices as sync events of kind `reminder`
+  (devices can't write those through /api/sync).
+- No notifications are sent (needs the owner's Expo token). Nothing sends reminders yet; `dueNow` is what a
+  sending job will use.
+
+### Where it stopped, and the exact next step
+
+1. Merge order: #1, then #2, then this one. **Apply migrations 0004 and 0005 to Neon** with each merge.
+2. With the Expo token: a scheduled job that sends due reminders (`dueNow`), marks `sent_at`, and moves
+   repeating ones on.
+3. Tasks screen design on the canvas; then tasks with repeat rules through the same `Repeat` type.
+
+### Broken, half-finished or untested
+
+- No sending yet, and no screen. The reminders API is tested end to end; nothing in the app calls it.
+- "Done" on a repeating reminder before it's due skips that time (moves to the one after). That's deliberate
+  (done early = this one is handled) but worth a look.
+- "Due now" respects quiet hours at both ends: a reminder set for 22:50 that is still unsent at 23:10 (after
+  the sleep hour) waits until morning unless urgent (`reminderDue`).
+
+### Commands
+
+```bash
+pnpm install
+pnpm typecheck && pnpm test && pnpm --filter @aidra/web build   # 111 tests
+```
+
+End-to-end tests (local PostgreSQL on port 5433 with migrations 0000–0005; fake Google, Gmail and AI): see
+`docs/TESTING.md` — `api-e2e.mjs` 25 (demo mode), `calendar-e2e.mjs` 31, `assistant-calendar-e2e.mjs` 21,
+`brain-e2e.mjs` 10, `gmail-e2e.mjs` 25, `reminders-e2e.mjs` 24.
+
+## Earlier session: Inbox groundwork (part 1.2)
 
 - **Date:** 22 December 2026 (main Claude session, asked by Claude Duet)
 - **Branch:** `duet/aidra-inbox-rules`, made from `duet/aidra-calendar-actions-33dykk` (so it holds pull request
