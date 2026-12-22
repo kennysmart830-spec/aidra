@@ -149,8 +149,10 @@ The first version people use every day: calendar, inbox, reminders, calls and a 
 
 ### 1.2 Inbox
 
-- [ ] Connect Gmail
-- [ ] Sort mail into Act now, Reply, Waiting on, Read later
+- [ ] Connect Gmail (needs your step: add Gmail read access to the Google Cloud consent screen; then Aidra asks for it)
+- [x] Groundwork, no screen yet: read-only Gmail reader (recent inbox threads, one thread); nothing in the mailbox can be changed
+- [x] Groundwork, no screen yet: sorting rules: newsletters and no-reply mail go to Read later (unless it looks urgent: security, payments, deadlines), threads you wrote last go to Waiting on, due a chase after 3 days; Claude Haiku sorts the rest, with a safe fallback (mail written to you goes to Reply) when its answer is unusable; cost recorded per user
+- [ ] Sort mail into Act now, Reply, Waiting on, Read later, on the Inbox screen (design on the canvas first)
 - [ ] Short summaries of long threads
 - [ ] Learn your writing style from your sent mail: greetings, sign-offs, favourite phrases, formality per person
 - [ ] Learn from every edit you make to a draft
@@ -160,6 +162,8 @@ The first version people use every day: calendar, inbox, reminders, calls and a 
 - [ ] Chase people who haven't replied
 
 **Done when:** most drafts need only small edits before you send them.
+
+**Tested:** 18 mail-rule tests; mail sorting end-to-end against a fake Gmail and a fake AI, 18 of 18 checks (`apps/web/scripts/gmail-e2e.mjs`), including bad and missing model answers, the AI being down, and Gmail only ever being read.
 
 ### 1.3 Tasks and reminders
 

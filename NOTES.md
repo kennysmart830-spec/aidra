@@ -2,7 +2,63 @@
 
 Read this first. Update it at the end of every session (see "Handoff rule" in `CLAUDE.md`).
 
-## Latest session: review and fixes of the Duet branch
+## Latest session: Inbox groundwork (part 1.2)
+
+- **Date:** 22 December 2026 (main Claude session, asked by Claude Duet)
+- **Branch:** `duet/aidra-inbox-rules`, made from `duet/aidra-calendar-actions-33dykk` (so it holds pull request
+  #1's work too; merge #1 first). Not merged; a pull request into `main` is open or to be opened.
+- **Checklist:** `docs/CHECKLIST.md` 1.2 updated ("groundwork, no screen yet"). The plan doc's tab is not
+  updated for this branch yet.
+
+### What was done
+
+- `packages/core/src/mail.ts` (18 tests in `mail.test.ts`): mail types; the four buckets (Act now, Reply,
+  Waiting on, Read later); the free rules (newsletters, mailing lists, marketing and no-reply senders go to Read
+  later, unless the subject looks urgent: security, payments, deadlines; threads you wrote last go to Waiting
+  on, `chaseDue` after 3 days); the prompt for Claude Haiku (email text treated as data, angle brackets
+  neutralised so a message can't break out of its block); a strict reader of its JSON answer; the safe
+  fallback (mail written to you goes to Reply, the rest to Read later); `sortThreads` (rules, then the model
+  in batches of 20, then the fallback); `parseAddressList` for address headers.
+- `apps/web/lib/gmail.ts`: read-only Gmail client (GET requests only): `listRecentThreads` (inbox, last 7 days,
+  at most 30, headers and previews only), `getThread` (optionally with plain-text bodies). Same local-only test
+  switch as the calendar (`AIDRA_TEST_GMAIL_API`, `AIDRA_TEST_GMAIL_TOKEN`).
+- `apps/web/lib/assistant-server.ts`: `askClaudeOnce()` for background jobs: the model for the job from
+  `models.ts` (Haiku 5.5 for "triage"), Claude shifts only, thinking off, low effort, cached instructions; cost
+  recorded in `ai_usage` under the job's name. Throws when no Claude answers, so callers fall back.
+- `apps/web/lib/mail-triage-server.ts` and `GET /api/mail/sorted`: the sorted recent inbox. Not used by any
+  screen; answers 409 "not connected" for everyone until Gmail access exists. Sign-in scopes are unchanged.
+- Tests: `scripts/fake-gmail.mjs` (refuses anything but reads, logs every request), the fake AI answers sorting
+  requests (modes "bad" and "partial" too), `scripts/gmail-e2e.mjs` 18 checks. `ai_usage` rows checked by hand.
+
+### Where it stopped, and the exact next step
+
+1. Owner: when ready, add Gmail read access (`gmail.readonly`) to the Google Cloud consent screen (Google
+   treats it as a restricted scope: fine for test users; a security assessment is needed above 100 users, see
+   checklist 1.9). Then sign-in can ask for it.
+2. Design the Inbox screen on the canvas (four buckets, the reason line, "chase" for Waiting on).
+3. Then: short thread summaries (Haiku), store the sorting so it isn't redone on every visit.
+
+### Broken, half-finished or untested
+
+- Not tried against real Gmail or the real Claude (no Gmail access yet; the AI Gateway needs a card).
+- `getThread(..., { body: true })` (plain-text bodies) has no test yet; nothing uses it.
+- Sorting is redone (and paid for) on every call of `/api/mail/sorted`; fine while no screen calls it, but
+  results must be stored before the Inbox screen goes live.
+- Structured outputs (`output_config.format`) would make Haiku's JSON even more reliable; not used because it
+  isn't confirmed through the AI Gateway. The strict reader and fallback cover bad answers.
+
+### Commands
+
+```bash
+pnpm install
+pnpm typecheck && pnpm test && pnpm --filter @aidra/web build   # 88 tests
+```
+
+End-to-end tests (local PostgreSQL on port 5433 with migrations 0000–0004, fake Google, fake Gmail and fake AI):
+see `docs/TESTING.md` — `api-e2e.mjs` 25 (demo mode), `calendar-e2e.mjs` 31, `assistant-calendar-e2e.mjs` 21,
+`brain-e2e.mjs` 10, `gmail-e2e.mjs` 18. All passed on this branch on 22 December.
+
+## Earlier session: review and fixes of the Duet calendar branch
 
 - **Date:** 22 December 2026 (main Claude session, reviewing Claude Duet's work)
 - **Branch:** `duet/aidra-calendar-actions-33dykk` (pull request #1, not merged; merging deploys the live site, so the
