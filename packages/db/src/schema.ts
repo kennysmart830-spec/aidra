@@ -245,6 +245,25 @@ export const processedMessages = pgTable(
   (t) => [primaryKey({ columns: [t.userId, t.job, t.messageId] })],
 );
 
+/**
+ * Thread summaries, one per thread, for the thread as it was at its newest
+ * message (`version`). A thread whose newest message hasn't changed is never
+ * summarised again. `summary` is empty when the AI's answer failed the checks
+ * (kept so the same version isn't paid for twice).
+ */
+export const threadSummaries = pgTable(
+  "thread_summaries",
+  {
+    userId: userRef(),
+    threadId: text("thread_id").notNull(),
+    version: text("version").notNull(),
+    summary: text("summary"),
+    askedOfYou: text("asked_of_you"),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.threadId] })],
+);
+
 /** Activity log: everything Aidra did, with what is needed to undo it. */
 export const actions = pgTable(
   "actions",
