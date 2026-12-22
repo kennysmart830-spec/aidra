@@ -136,7 +136,7 @@ The first version people use every day: calendar, inbox, reminders, calls and a 
 - [x] Move and cancel events through the API with the same rule: anything that notifies other people waits for your OK
 - [x] Find a time that suits several people (free/busy; says whose calendar Google won't show)
 - [x] Every change is logged (with what's needed to undo it) and reaches your other devices, which refresh their timeline
-- [ ] Create, move and cancel events by voice or text with Aidra (brain is now connected; this part comes next)
+- [x] Create, move and cancel events by text with Aidra: Aidra looks events up, then adds, moves or cancels them through the same rule (private changes happen, anything that notifies other people waits in "Needs you"). Voice uses the same path once phone voice input is built
 - [ ] Back-to-back meetings: suggest buffers (the rule is built and tested; the card comes next)
 - [ ] Protected focus blocks
 - [x] Phone: real calendar on the Today tab when signed in (same lines as the web, Join button for video calls, pull down to refresh, updates when another device changes the calendar); real "Needs you" cards you can approve; "Connect Google Calendar" card if not connected. Signed out, it shows the sample day
@@ -144,7 +144,7 @@ The first version people use every day: calendar, inbox, reminders, calls and a 
 
 **Done when:** you run a full week of your real calendar through Aidra without opening Google Calendar.
 
-**Tested:** 10 calendar-rule tests; calendar end-to-end test against a fake Google Calendar, 22 of 22 checks (now runs at any hour) (`apps/web/scripts/calendar-e2e.mjs`); browser test of Today: clash card approved, event moved, page refreshed.
+**Tested:** 10 calendar-rule tests and 11 calendar-tool tests; asking Aidra to add, move and cancel events, 14 of 14 checks (`apps/web/scripts/assistant-calendar-e2e.mjs`); calendar end-to-end test against a fake Google Calendar, 22 of 22 checks (now runs at any hour) (`apps/web/scripts/calendar-e2e.mjs`); browser test of Today: clash card approved, event moved, page refreshed.
 
 ### 1.2 Inbox
 
