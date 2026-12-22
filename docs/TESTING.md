@@ -81,6 +81,33 @@ node scripts/assistant-calendar-e2e.mjs
 `api-e2e.mjs` expects demo mode: run it against the app started without any AI keys or the fake AI (with
 them, its two reply checks fail). It deletes the robot user at the end, so seed it again before another run.
 
+## Mail sorting (fake Gmail and fake AI)
+
+Checks the Inbox groundwork: reading recent threads, the sorting rules, Claude Haiku for the rest, and the
+safe fallback. Gmail is never changed (the fake refuses anything but reads and the test checks its log).
+Uses the calendar test users from above plus a mail test user with Gmail read access:
+
+```bash
+psql -h 127.0.0.1 -p 5433 -U postgres -d aidra_test -c "
+  insert into users (id, email, name, time_zone) values
+    ('55555555-5555-4555-8555-555555555555','mail@example.com','Mail Tester','Europe/London');
+  insert into sessions (user_id, token, expires_at) values
+    ('55555555-5555-4555-8555-555555555555','mail-test-token', now() + interval '1 hour');
+  insert into accounts (user_id, account_id, provider_id, scope) values
+    ('55555555-5555-4555-8555-555555555555','g-555','google','https://www.googleapis.com/auth/gmail.readonly');"
+cd apps/web && pnpm build
+node scripts/fake-gmail.mjs 4477 &
+node scripts/fake-ai.mjs 4466 &
+DATABASE_URL=postgresql://postgres@127.0.0.1:5433/aidra_test BETTER_AUTH_SECRET=local-only-secret-1234567890 \
+  BETTER_AUTH_URL=http://localhost:3124 AIDRA_TEST_GMAIL_API=http://localhost:4477 AIDRA_TEST_GMAIL_TOKEN=test-gmail-token \
+  AI_GATEWAY_API_KEY=fake AIDRA_TEST_AI_URL=http://localhost:4466 PORT=3124 pnpm start &
+node scripts/gmail-e2e.mjs
+```
+
+The test switch (`AIDRA_TEST_GMAIL_API`, `AIDRA_TEST_GMAIL_TOKEN`) only works against a local database. The cost
+of each sorting request is recorded in `ai_usage` with job `triage`:
+`select job, model, input_tokens, output_tokens, cost_usd from ai_usage where job = 'triage';`
+
 ## Brain shifts (AI failover)
 
 Checks that the brains take over from each other, using a fake AI service.

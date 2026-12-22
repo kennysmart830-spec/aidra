@@ -2,7 +2,8 @@
 // Gateway's backup models, OpenRouter), for local tests of the brain shifts.
 // Usage: node scripts/fake-ai.mjs 4466
 // POST /__mode {claude, backup, openrouter}: each "ok", "down", "cut" (stops
-// halfway through) or "auth" (refuses the key). GET /__log lists the calls.
+// halfway through) or "auth" (refuses the key); {triage}: "ok", "bad" or
+// "partial" for mail sorting. GET /__log lists the calls.
 // Calendar tools: when tools are offered and the newest user message contains
 // "TOOL <name> <json input>", Claude asks for that tool; after the tool result
 // comes back, it answers "Tool said: <result>". "TOOLLOOP" makes it ask for
@@ -14,7 +15,7 @@ import { createHash } from "node:crypto";
 import http from "node:http";
 
 const port = Number(process.argv[2] ?? 4466);
-let mode = { claude: "ok", backup: "ok", openrouter: "ok" };
+let mode = { claude: "ok", backup: "ok", openrouter: "ok", triage: "ok" };
 let log = [];
 
 const CLAUDE_REPLY = ["Your 3pm with Ada ", "is moved to Thursday ", "at 10:00, and I told her."];
@@ -44,6 +45,23 @@ http
       log.push({ service: "claude", model: data.model, continuing: String(data.system).includes("<reply_so_far>") });
       if (mode.claude === "auth") return json(res, 401, { type: "error", error: { type: "authentication_error", message: "bad key" } });
       if (mode.claude === "down") return json(res, 529, { type: "error", error: { type: "overloaded_error", message: "Overloaded" } });
+      // Mail sorting (a one-off, non-streamed request). Each thread gets the bucket written in its
+      // subject as "[act_now]" etc. (else "reply"). Modes: triage "ok", "bad" (not JSON), "partial" (first thread only).
+      const systemText = typeof data.system === "string" ? data.system : (data.system ?? []).map((b) => b.text).join("\n");
+      if (systemText.startsWith("You sort email threads")) {
+        const user = data.messages[0].content;
+        const threads = [...user.matchAll(/<thread id="([^"]+)">\nSubject: (.*)/g)].map((m) => ({ id: m[1], subject: m[2] }));
+        log[log.length - 1].triage = threads.map((t) => t.id);
+        log[log.length - 1].thinking = data.thinking?.type;
+        let results = threads.map((t) => ({ id: t.id, bucket: /\[(act_now|reply|waiting_on|read_later)\]/.exec(t.subject)?.[1] ?? "reply", reason: `Sorted by the fake AI: ${t.subject}` }));
+        if (mode.triage === "partial") results = results.slice(0, 1);
+        const text = mode.triage === "bad" ? "I think the first one is urgent!" : JSON.stringify({ results });
+        return json(res, 200, {
+          id: "msg_triage", type: "message", role: "assistant", model: data.model, stop_reason: "end_turn", stop_sequence: null,
+          content: [{ type: "text", text }],
+          usage: { input_tokens: 400, output_tokens: 80, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 },
+        });
+      }
       // The checks the real API makes on a tool conversation.
       const blocks = (m) => (Array.isArray(m.content) ? m.content : []);
       const hasToolBlocks = data.messages.some((m) => blocks(m).some((b) => b.type === "tool_use" || b.type === "tool_result"));
