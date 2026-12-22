@@ -1,7 +1,7 @@
 // End-to-end calendar test against a fake Google Calendar. See docs/TESTING.md.
 // Needs: the app running with AIDRA_TEST_GOOGLE_API / AIDRA_TEST_GOOGLE_TOKEN,
 // the fake calendar (scripts/fake-google-calendar.mjs), and the seeded test user.
-// The test user's time zone is set to one where it is daytime now, so the
+// The test user's time zone is set to one where it is 08:00-14:59 now, so the
 // clash test always has free time left before 19:00 (it runs at any hour).
 const base = process.env.AIDRA_URL ?? "http://localhost:3124";
 const fake = process.env.FAKE_GOOGLE ?? "http://localhost:4455";
@@ -10,7 +10,7 @@ const noCalendarToken = process.env.TOKEN_B ?? "no-cal-token";
 const hourIn = (zone) => Number(new Intl.DateTimeFormat("en-GB", { timeZone: zone, hour: "numeric", hourCycle: "h23" }).format(new Date()));
 const tz =
   ["Europe/London", "America/New_York", "America/Los_Angeles", "Pacific/Honolulu", "Pacific/Auckland", "Australia/Sydney", "Asia/Tokyo", "Asia/Kolkata", "Europe/Berlin"]
-    .find((zone) => hourIn(zone) >= 8 && hourIn(zone) <= 16) ?? "Europe/London";
+    .find((zone) => hourIn(zone) >= 8 && hourIn(zone) <= 14) ?? "Europe/London";
 
 let failures = 0;
 const check = (name, ok, extra = "") => {
@@ -93,6 +93,10 @@ check("moving a shared meeting asks first", move.done === false);
 await me(`/api/needs-you/${move.needsYouId}`, { method: "POST", body: JSON.stringify({ decision: "decline" }) });
 log = await (await google("/__log")).json();
 check("declining leaves the meeting untouched", !log.some((l) => l.startsWith("PATCH /calendars/primary/events/review")));
+const again = await (await me("/api/calendar/events/review", { method: "PATCH", body: JSON.stringify({ start: at(21, 0), end: at(22, 0) }) })).json();
+const twice = await (await me("/api/calendar/events/review", { method: "PATCH", body: JSON.stringify({ start: at(21, 0), end: at(22, 0) }) })).json();
+check("after a decline, asking again makes a new card, but only one", again.done === false && again.needsYouId !== move.needsYouId && twice.needsYouId === again.needsYouId && twice.alreadyWaiting === true);
+await me(`/api/needs-you/${again.needsYouId}`, { method: "POST", body: JSON.stringify({ decision: "decline" }) });
 
 // 6. Cancel your own event: done at once, nobody emailed
 const cancel = await (await me(`/api/calendar/events/${soloBody.event.id}`, { method: "DELETE" })).json();
@@ -109,6 +113,49 @@ check("bad event refused", (await me("/api/calendar/events", { method: "POST", b
 // 8. Every device hears about it
 const events = (await (await me("/api/sync?after=0")).json()).events;
 check("changes reach other devices through sync", events.some((e) => e.entity === "needs_you" && e.op === "delete") && events.some((e) => e.entity === "event"));
+
+// 9. Back-to-back meetings: Aidra suggests a short break, once
+await google("/__seed", {
+  method: "POST",
+  body: JSON.stringify({
+    events: [
+      { id: "planning", summary: "Planning", start: { dateTime: at(22, 0) }, end: { dateTime: at(23, 0) }, organizer: { self: true } },
+      { id: "femi", summary: "Call with Femi", start: { dateTime: at(23, 0) }, end: { dateTime: at(23, 30) }, organizer: { email: "femi@example.com" },
+        attendees: [{ email: "me@example.com", self: true, responseStatus: "accepted" }, { email: "femi@example.com", responseStatus: "accepted" }] },
+    ],
+  }),
+});
+const tight = await (await me("/api/calendar/today")).json();
+check("back-to-back meetings are spotted", tight.backToBackCount >= 1, String(tight.backToBackCount));
+const bufferCards = async () => (await (await me("/api/needs-you")).json()).items.filter((i) => i.title === "End Planning at 22:50?");
+let cards = await bufferCards();
+check("a break is suggested by ending the meeting you organise early", cards.length === 1 && cards[0].detail.includes("10 minutes"), JSON.stringify(cards[0]));
+await me("/api/calendar/today");
+check("the suggestion is made only once", (await bufferCards()).length === 1);
+await me(`/api/needs-you/${cards[0]?.id}`, { method: "POST", body: JSON.stringify({ decision: "approve" }) });
+const planning = await (await google("/calendars/primary/events/planning")).json();
+check("approving it ends the meeting 10 minutes early", planning.end?.dateTime === at(22, 50) && planning.start?.dateTime === at(22, 0), JSON.stringify(planning.end));
+const activityLog = (await (await me("/api/sync?after=0")).json()).events.filter((e) => e.data?.kind === "activity").map((e) => e.data.summary);
+check("the activity log says the meeting now ends earlier", activityLog.some((a) => a.startsWith("Ended Planning at 22:50")), JSON.stringify(activityLog));
+const femi = await (await google("/calendars/primary/events/femi")).json();
+check("the other person's meeting is left alone", femi.start?.dateTime === at(23, 0));
+
+// 10. A protected focus block: shown as protected, and a clash moves the other event
+await google("/__seed", {
+  method: "POST",
+  body: JSON.stringify({
+    events: [
+      { id: "focus", summary: "Deep work", start: { dateTime: at(17, 15) }, end: { dateTime: at(18, 15) }, organizer: { self: true },
+        extendedProperties: { private: { aidra: "focus" } } },
+      // The focus block starts later, so before this rule Aidra would have proposed moving it.
+      { id: "sync", summary: "Team sync", start: { dateTime: at(17, 0) }, end: { dateTime: at(17, 45) }, organizer: { self: true } },
+    ],
+  }),
+});
+const withFocus = await (await me("/api/calendar/today")).json();
+check("a focus block shows as protected by Aidra", withFocus.rows?.find((r) => r.id === "focus")?.detail === "Protected by Aidra", JSON.stringify(withFocus.rows?.find((r) => r.id === "focus")));
+const focusCards = (await (await me("/api/needs-you")).json()).items.map((i) => i.title);
+check("a clash with focus time moves the other event", focusCards.some((t) => t.startsWith("Move Team sync")) && !focusCards.some((t) => t.startsWith("Move Deep work")), JSON.stringify(focusCards));
 
 console.log(failures === 0 ? "\nALL PASSED" : `\n${failures} FAILED`);
 process.exit(failures === 0 ? 0 : 1);

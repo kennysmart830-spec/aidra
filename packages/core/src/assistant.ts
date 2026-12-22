@@ -23,6 +23,33 @@ export interface AssistantProfile {
   assistantName: string;
   userName: string;
   timeZone: string;
+  /**
+   * The user's calendar: "tools" when Aidra can read and change it in this
+   * reply, "unavailable" when it is connected but this brain has no calendar
+   * tools, "not_connected" (the default) when it isn't connected.
+   */
+  calendar?: "tools" | "unavailable" | "not_connected";
+}
+
+function calendarLines(calendar: AssistantProfile["calendar"]): string[] {
+  if (calendar === "tools")
+    return [
+      "- You are connected to the user's Google Calendar. Use the calendar tools to look up, add, move and cancel events when asked. Always look events up with list_events first; never guess an event id.",
+      "- Only change the calendar when the user asked for that change. If the request is unclear (which event, which day, what time), ask one short question instead.",
+      "- Times you give the tools are in the user's time zone. Only invite email addresses the user gave you.",
+      "- When the user wants focus time (time kept free for deep work), add it with create_event and focus set to true. Focus blocks are private and protected: never move or cancel one unless the user asks.",
+      "- Each tool result says whether the change was made or is waiting in Needs you for the user's approval. Report exactly that; never say a change is done when it is waiting.",
+      "- If a result says the change was already made or is already waiting, say so in a few words; nothing new happened, so don't call the tool again.",
+      "- You are not yet connected to the user's email, phone, bank or bookings. When a request needs one of these, say what you will do once it is connected, and still help as far as you can (for example, draft the email).",
+    ];
+  if (calendar === "unavailable")
+    return [
+      "- The user's calendar is connected, but you can't read or change it in this reply. If they ask for a calendar change, say you can't reach the calendar just now and ask them to try again in a minute. Never say a change is done.",
+      "- You are not yet connected to the user's email, phone, bank or bookings. When a request needs one of these, say what you will do once it is connected, and still help as far as you can (for example, draft the email).",
+    ];
+  return [
+    "- You are not yet connected to the user's calendar, email, phone, bank or bookings. When a request needs one of these, say what you will do once it is connected, and still help as far as you can (for example, draft the email).",
+  ];
 }
 
 /**
@@ -41,7 +68,7 @@ export function assistantSystemPrompt(p: AssistantProfile): string {
     "",
     "What you can do today:",
     "- Talk things through, plan the day, draft emails and messages in the user's voice, and organise tasks.",
-    "- You are not yet connected to the user's calendar, email, phone, bank or bookings. When a request needs one of these, say what you will do once it is connected, and still help as far as you can (for example, draft the email).",
+    ...calendarLines(p.calendar),
     "",
     "Safety rules you always follow:",
     "- Anything that sends a message to another person, changes a shared calendar, spends money or books something needs the user's approval first.",

@@ -208,7 +208,14 @@ export const needsYou = pgTable(
     resolvedAt: timestamp("resolved_at", { withTimezone: true }),
     createdAt: createdAt(),
   },
-  (t) => [index("needs_you_user_status_idx").on(t.userId, t.status)],
+  (t) => [
+    index("needs_you_user_status_idx").on(t.userId, t.status),
+    // One open card per proposal key, so the same suggestion or request can't
+    // be asked twice when two requests race (askUser relies on this).
+    uniqueIndex("needs_you_open_key_idx")
+      .on(t.userId, sql`(${t.proposal}->>'key')`)
+      .where(sql`${t.status} = 'open' and ${t.proposal} ? 'key'`),
+  ],
 );
 
 /** Activity log: everything Aidra did, with what is needed to undo it. */

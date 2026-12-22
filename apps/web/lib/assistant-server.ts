@@ -1,5 +1,6 @@
 import "server-only";
 import {
+  CALENDAR_TOOLS,
   assistantSystemPrompt,
   brainShifts,
   contextLine,
@@ -18,11 +19,14 @@ import {
 import Anthropic from "@anthropic-ai/sdk";
 import { getVercelOidcToken } from "@vercel/oidc";
 import { sql } from "drizzle-orm";
+import { hasCalendar, runCalendarTool, type ToolRun } from "./calendar-tools-server";
 import { db, schema } from "./db";
 
 const MAX_HISTORY = 20;
 const MAX_CHARS = 4000;
 const MAX_TOKENS = 4000;
+/** Most tool rounds in one reply (look up, then change, then a little slack). */
+const MAX_TOOL_ROUNDS = 6;
 /** A brain that goes quiet this long (before or during its reply) is treated as down. */
 const FIRST_WORD_TIMEOUT_MS = 25_000;
 const IDLE_TIMEOUT_MS = 20_000;
@@ -70,12 +74,16 @@ interface BrainInput {
   system: string;
   messages: Anthropic.MessageParam[];
   maxTokens: number;
+  /** Tools this reply may use (Claude brains only), and how to run them. */
+  tools?: { definitions: readonly Anthropic.Tool[]; run(name: string, input: Record<string, unknown>): Promise<ToolRun> };
 }
 
 interface BrainResult {
   model: string;
   usage: TokenUsage;
   refused?: boolean;
+  /** How many rounds of tool calls ran before the answer. */
+  toolRounds?: number;
 }
 
 /** Thrown when a brain says nothing for too long. */
@@ -98,36 +106,65 @@ function quietWatch(onQuiet: () => void) {
   };
 }
 
-/** Claude, directly or through the Gateway. Thinking off and low effort: quick and inexpensive. */
+/**
+ * Claude, directly or through the Gateway. Thinking only between tool calls
+ * and low effort: quick and inexpensive. With tools, Claude may look up and
+ * change the calendar; each round's tool results go back to it until it answers.
+ */
 async function* runClaude(brain: Brain, input: BrainInput): AsyncGenerator<string, BrainResult> {
   const client = await claudeClient(brain);
   const controller = new AbortController();
   const watch = quietWatch(() => controller.abort(new QuietError("No answer in time")));
+  const messages = [...input.messages];
+  const usage: TokenUsage = { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0 };
   try {
-    const stream = client.messages.stream(
-      {
-        model: brain.model,
-        max_tokens: input.maxTokens,
-        system: input.system,
-        messages: input.messages,
-        thinking: { type: "between_tools" },
-        output_config: { effort: "low" },
-        cache_control: { type: "ephemeral" },
-      },
-      { signal: controller.signal },
-    );
-    for await (const event of stream) {
-      watch.touch();
-      if (event.type === "content_block_delta" && event.delta.type === "text_delta") yield event.delta.text;
+    for (let round = 0; ; round++) {
+      // The tools stay the same on every round: Claude's thinking is tied to the
+      // system prompt, the tools and the history, so changing them mid-reply can
+      // fail the request. On the last round tool_choice "none" makes it answer.
+      const lastRound = round >= MAX_TOOL_ROUNDS;
+      const stream = client.messages.stream(
+        {
+          model: brain.model,
+          max_tokens: input.maxTokens,
+          system: input.system,
+          messages,
+          ...(input.tools
+            ? { tools: [...input.tools.definitions], ...(lastRound ? { tool_choice: { type: "none" as const } } : {}) }
+            : {}),
+          thinking: { type: "between_tools" },
+          output_config: { effort: "low" },
+          cache_control: { type: "ephemeral" },
+        },
+        { signal: controller.signal },
+      );
+      for await (const event of stream) {
+        watch.touch();
+        if (event.type === "content_block_delta" && event.delta.type === "text_delta") yield event.delta.text;
+      }
+      const final = await stream.finalMessage();
+      const cacheRead = final.usage.cache_read_input_tokens ?? 0;
+      const cacheWrite = final.usage.cache_creation_input_tokens ?? 0;
+      usage.inputTokens += final.usage.input_tokens + cacheWrite;
+      usage.outputTokens += final.usage.output_tokens;
+      usage.cacheReadTokens = (usage.cacheReadTokens ?? 0) + cacheRead;
+
+      const calls = final.content.filter((b): b is Anthropic.ToolUseBlock => b.type === "tool_use");
+      if (final.stop_reason !== "tool_use" || calls.length === 0 || !input.tools || lastRound) {
+        return { model: brain.model, usage, refused: final.stop_reason === "refusal", toolRounds: round };
+      }
+      // Run the tools one at a time (a change may depend on the look-up before it).
+      const results: Anthropic.ToolResultBlockParam[] = [];
+      for (const call of calls) {
+        const run = await input.tools!.run(call.name, (call.input ?? {}) as Record<string, unknown>);
+        watch.touch();
+        results.push({ type: "tool_result", tool_use_id: call.id, content: run.result, ...(run.isError ? { is_error: true } : {}) });
+      }
+      // Claude's whole turn goes back unchanged, thinking blocks included (the API requires it).
+      messages.push({ role: "assistant", content: final.content }, { role: "user", content: results });
+      // Keep the words of each round apart.
+      if (final.content.some((b) => b.type === "text")) yield "\n\n";
     }
-    const final = await stream.finalMessage();
-    const cacheRead = final.usage.cache_read_input_tokens ?? 0;
-    const cacheWrite = final.usage.cache_creation_input_tokens ?? 0;
-    return {
-      model: brain.model,
-      usage: { inputTokens: final.usage.input_tokens + cacheWrite, outputTokens: final.usage.output_tokens, cacheReadTokens: cacheRead },
-      refused: final.stop_reason === "refusal",
-    };
   } finally {
     watch.stop();
   }
@@ -293,20 +330,34 @@ export async function* streamReply(req: ReplyRequest): AsyncGenerator<string> {
     return;
   }
 
-  const system = assistantSystemPrompt({
-    assistantName: req.assistantName,
-    userName: req.userName,
-    timeZone: req.timeZone,
-  });
+  // With Google Calendar connected, Claude brains get the calendar tools.
+  // The backups have none, so their instructions say the calendar can't be reached just now.
+  const calendar = await hasCalendar(req.userId).catch(() => false);
+  const profile = { assistantName: req.assistantName, userName: req.userName, timeZone: req.timeZone };
+  const withTools = assistantSystemPrompt({ ...profile, calendar: "tools" });
+  const plain = assistantSystemPrompt({ ...profile, calendar: calendar ? "unavailable" : "not_connected" });
   const messages = toApiMessages(req.history.slice(0, -1), req.userText, contextLine(new Date(), req.timeZone));
+  /** Calendar changes made (or sent to Needs you) during this reply. */
+  const acted: string[] = [];
+  const tools: BrainInput["tools"] = {
+    definitions: CALENDAR_TOOLS as readonly Anthropic.Tool[],
+    async run(name, input) {
+      const run = await runCalendarTool(req.userId, req.timeZone, name, input);
+      if (run.acted) acted.push(run.acted);
+      return run;
+    },
+  };
 
   let said = "";
   for (const brain of order) {
     const continuing = said.length > 0;
+    const canUseTools = calendar && (brain.kind === "anthropic" || brain.kind === "gateway-claude");
+    const system = canUseTools ? withTools : plain;
     const input: BrainInput = {
       system: continuing ? `${system}\n\n${continuationNote(said)}` : system,
       messages,
       maxTokens: MAX_TOKENS,
+      ...(canUseTools ? { tools } : {}),
     };
     // When carrying on, hold back the first words to drop any repeated opening.
     let held = continuing ? "" : null;
@@ -338,11 +389,17 @@ export async function* streamReply(req: ReplyRequest): AsyncGenerator<string> {
       }
       delete health[brain.id];
       await recordUsage(req.userId, result.model, result.usage).catch((e) => console.error("Could not record AI usage:", e));
-      if (result.refused) yield* afterRefusal(req, input, said);
+      if (result.refused && acted.length > 0) yield `\n\nWhat I did: ${acted.join("; ")}.`;
+      else if (result.refused) yield* afterRefusal(req, input, said);
       return;
     } catch (error) {
       health[brain.id] = Date.now();
       console.error(`AI shift "${brain.label}" failed, handing over:`, error instanceof Error ? error.message : error);
+      // Never hand over after the calendar was changed: the next brain might do it twice.
+      if (acted.length > 0) {
+        yield `\n\nI lost my connection there. What I did: ${acted.join("; ")}.`;
+        return;
+      }
     }
   }
 
@@ -408,6 +465,12 @@ export interface BrainStatus {
 
 let lastCheck: { at: number; result: BrainStatus } | null = null;
 
+/** A harmless tool for the status check. */
+const STATUS_TOOLS: NonNullable<BrainInput["tools"]> = {
+  definitions: [{ name: "ping", description: "Returns the word ready.", input_schema: { type: "object", properties: {} } }],
+  run: async () => ({ result: "ready", isError: false }),
+};
+
 /**
  * A tiny real request to each brain on duty, to confirm it answers (cached for
  * 10 minutes, so it costs a fraction of a cent at most).
@@ -420,17 +483,28 @@ export async function checkBrain(): Promise<BrainStatus> {
     all.map(async (brain): Promise<ShiftStatus> => {
       try {
         let text = "";
+        // Claude shifts also make one tool call, so the check covers the tool
+        // round trip (Claude's turn and thinking sent back) as Aidra uses it.
+        const claude = brain.kind === "anthropic" || brain.kind === "gateway-claude";
         const run = runBrain(brain, {
           system: "You are a status check.",
-          messages: [{ role: "user", content: "Reply with the single word: ready" }],
+          messages: [
+            {
+              role: "user",
+              content: claude ? "Call the ping tool once, then reply with the single word it returned." : "Reply with the single word: ready",
+            },
+          ],
           maxTokens: 200,
+          ...(claude ? { tools: STATUS_TOOLS } : {}),
         });
         let step = await run.next();
         while (!step.done) {
           text += step.value;
           step = await run.next();
         }
-        return { label: brain.label, working: true, detail: `${step.value.model} answered: ${text.trim().slice(0, 30)}` };
+        const rounds = step.value.toolRounds ?? 0;
+        const toolNote = claude ? (rounds > 0 ? " (tool call worked)" : " (no tool call made)") : "";
+        return { label: brain.label, working: true, detail: `${step.value.model} answered: ${text.trim().slice(0, 30)}${toolNote}` };
       } catch (error) {
         return { label: brain.label, working: false, detail: explain(error) };
       }

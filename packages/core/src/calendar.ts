@@ -21,6 +21,10 @@ export interface CalEvent {
   attendees?: Attendee[];
   /** True when the user organises it (so Aidra may move it, with approval if others are invited). */
   organizerSelf?: boolean;
+  /** A focus block Aidra added and protects: when something clashes with it, Aidra moves the other event. */
+  focus?: boolean;
+  /** Already cancelled (Google still returns a cancelled event for a while when asked for it by id). */
+  cancelled?: boolean;
 }
 
 export interface Interval {
@@ -48,6 +52,34 @@ export function timeZoneOffsetMinutes(at: Date, timeZone: string): number {
 /** The calendar date (YYYY-MM-DD) of a moment in a time zone. */
 export function localDate(at: Date, timeZone: string): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(at);
+}
+
+/**
+ * The day of a moment in plain words, for messages to the user: "today",
+ * "tomorrow", or "on Wednesday 23 December" (with the year when it isn't this year).
+ */
+export function dayPhrase(at: Date, timeZone: string, now: Date = new Date()): string {
+  const day = localDate(at, timeZone);
+  const today = localDate(now, timeZone);
+  if (day === today) return "today";
+  const next = new Date(`${today}T12:00:00Z`);
+  next.setUTCDate(next.getUTCDate() + 1);
+  if (day === next.toISOString().slice(0, 10)) return "tomorrow";
+  const sameYear = day.slice(0, 4) === today.slice(0, 4);
+  const words = new Intl.DateTimeFormat("en-GB", {
+    timeZone,
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    ...(sameYear ? {} : { year: "numeric" }),
+  }).format(at);
+  return `on ${words.replace(",", "")}`;
+}
+
+/** The same, starting a sentence: "Today", "Tomorrow", "On Wednesday 23 December". */
+export function dayPhraseStart(at: Date, timeZone: string, now: Date = new Date()): string {
+  const p = dayPhrase(at, timeZone, now);
+  return p.charAt(0).toUpperCase() + p.slice(1);
 }
 
 /** A wall-clock time on a date in a time zone, as a real moment. */
@@ -121,6 +153,57 @@ export function backToBack(events: readonly CalEvent[], minGap = 5): BackToBack[
     if (gap >= 0 && gap < minGap) out.push({ before, after, gapMinutes: Math.round(gap) });
   }
   return out;
+}
+
+/** A suggested short break between back-to-back meetings: one meeting you organise gets a little shorter. */
+export interface BufferSuggestion {
+  /** The meeting to shorten. */
+  event: CalEvent;
+  /** The other meeting of the pair. */
+  other: CalEvent;
+  start: Date;
+  end: Date;
+  /** Minutes of break there will be between the two. */
+  bufferMinutes: number;
+  /** Which end of the meeting moves. */
+  trim: "end" | "start";
+}
+
+/**
+ * For back-to-back meetings, suggests a break of 5 minutes (10 after a meeting
+ * of an hour or more) by ending the first meeting earlier, or, if you don't
+ * organise the first, starting the second later. Only meetings you organise
+ * are touched, never a protected focus block, and never one that would be left
+ * shorter than 20 minutes.
+ */
+export function suggestBuffer(pair: BackToBack): BufferSuggestion | null {
+  const lengthOf = (e: CalEvent) => (e.end.getTime() - e.start.getTime()) / 60_000;
+  const bufferMinutes = lengthOf(pair.before) >= 60 ? 10 : 5;
+  const cut = (bufferMinutes - pair.gapMinutes) * 60_000;
+  if (cut <= 0) return null;
+  // A protected focus block is never trimmed: it is already time away from meetings.
+  const fits = (e: CalEvent) => !e.allDay && !e.focus && lengthOf(e) - cut / 60_000 >= 20;
+  if (pair.before.organizerSelf && fits(pair.before)) {
+    return {
+      event: pair.before,
+      other: pair.after,
+      start: pair.before.start,
+      end: new Date(pair.before.end.getTime() - cut),
+      bufferMinutes,
+      trim: "end",
+    };
+  }
+  if (pair.after.organizerSelf && fits(pair.after)) {
+    return {
+      event: pair.after,
+      other: pair.before,
+      start: new Date(pair.after.start.getTime() + cut),
+      end: pair.after.end,
+      bufferMinutes,
+      trim: "start",
+    };
+  }
+  return null;
 }
 
 /** Merges overlapping intervals. */
@@ -205,7 +288,7 @@ export function timelineRows(events: CalEvent[], timeZone: string, now: Date): T
   const next = events.find((e) => !e.allDay && e.end > now);
   return events.map((e) => {
     const guests = (e.attendees ?? []).filter((a) => !a.self).length;
-    const parts = [e.allDay ? "All day" : durationLabel(e)];
+    const parts = e.focus ? ["Protected by Aidra"] : [e.allDay ? "All day" : durationLabel(e)];
     if (e.location) parts.push(e.location);
     if (guests > 0) parts.push(`${guests} ${guests === 1 ? "guest" : "guests"}`);
     return {

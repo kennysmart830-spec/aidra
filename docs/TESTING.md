@@ -61,6 +61,26 @@ DATABASE_URL=postgresql://postgres@127.0.0.1:5433/aidra_test BETTER_AUTH_SECRET=
 node scripts/calendar-e2e.mjs
 ```
 
+## Asking Aidra to change the calendar (fake Google Calendar and fake AI)
+
+Uses the calendar test users from above. The fake AI asks for whichever calendar tool the message names
+(`TOOL <name> <json>`), so this runs the real path: tool call, the approval rule, Google, "Needs you" and the
+answer back.
+
+```bash
+cd apps/web && pnpm build
+node scripts/fake-google-calendar.mjs 4455 &
+node scripts/fake-ai.mjs 4466 &
+DATABASE_URL=postgresql://postgres@127.0.0.1:5433/aidra_test BETTER_AUTH_SECRET=local-only-secret-1234567890 \
+  BETTER_AUTH_URL=http://localhost:3124 AIDRA_TEST_GOOGLE_API=http://localhost:4455 AIDRA_TEST_GOOGLE_TOKEN=test-google-token \
+  GOOGLE_CLIENT_ID=dummy GOOGLE_CLIENT_SECRET=dummy AI_GATEWAY_API_KEY=fake AIDRA_TEST_AI_URL=http://localhost:4466 \
+  PORT=3124 pnpm start &
+node scripts/assistant-calendar-e2e.mjs
+```
+
+`api-e2e.mjs` expects demo mode: run it against the app started without any AI keys or the fake AI (with
+them, its two reply checks fail). It deletes the robot user at the end, so seed it again before another run.
+
 ## Brain shifts (AI failover)
 
 Checks that the brains take over from each other, using a fake AI service.
@@ -75,5 +95,7 @@ DATABASE_URL=postgresql://postgres@127.0.0.1:5433/aidra_test BETTER_AUTH_SECRET=
 node scripts/brain-e2e.mjs
 ```
 
-The test switch (`AIDRA_TEST_AI_URL`) only works against a local database. Wait a minute between runs:
+The test switch (`AIDRA_TEST_AI_URL`) only works against a local database. The fake AI makes the real API's checks on
+a tool conversation: it refuses a request whose history has tool calls but no tools, and one whose signed
+thinking blocks came back changed or after the system prompt, tools or earlier messages changed. Wait a minute between runs:
 a brain that failed rests for 60 seconds.

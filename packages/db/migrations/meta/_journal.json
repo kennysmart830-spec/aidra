@@ -29,6 +29,13 @@
       "when": 1797565226362,
       "tag": "0003_main_device_and_cleanup",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797955634041,
+      "tag": "0004_open_card_once",
+      "breakpoints": true
     }
   ]
 }
