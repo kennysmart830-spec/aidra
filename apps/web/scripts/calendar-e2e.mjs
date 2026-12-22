@@ -110,5 +110,29 @@ check("bad event refused", (await me("/api/calendar/events", { method: "POST", b
 const events = (await (await me("/api/sync?after=0")).json()).events;
 check("changes reach other devices through sync", events.some((e) => e.entity === "needs_you" && e.op === "delete") && events.some((e) => e.entity === "event"));
 
+// 9. Back-to-back meetings: Aidra suggests a short break, once
+await google("/__seed", {
+  method: "POST",
+  body: JSON.stringify({
+    events: [
+      { id: "planning", summary: "Planning", start: { dateTime: at(22, 0) }, end: { dateTime: at(23, 0) }, organizer: { self: true } },
+      { id: "femi", summary: "Call with Femi", start: { dateTime: at(23, 0) }, end: { dateTime: at(23, 30) }, organizer: { email: "femi@example.com" },
+        attendees: [{ email: "me@example.com", self: true, responseStatus: "accepted" }, { email: "femi@example.com", responseStatus: "accepted" }] },
+    ],
+  }),
+});
+const tight = await (await me("/api/calendar/today")).json();
+check("back-to-back meetings are spotted", tight.backToBackCount >= 1, String(tight.backToBackCount));
+const bufferCards = async () => (await (await me("/api/needs-you")).json()).items.filter((i) => i.title === "End Planning at 22:50?");
+let cards = await bufferCards();
+check("a break is suggested by ending the meeting you organise early", cards.length === 1 && cards[0].detail.includes("10 minutes"), JSON.stringify(cards[0]));
+await me("/api/calendar/today");
+check("the suggestion is made only once", (await bufferCards()).length === 1);
+await me(`/api/needs-you/${cards[0]?.id}`, { method: "POST", body: JSON.stringify({ decision: "approve" }) });
+const planning = await (await google("/calendars/primary/events/planning")).json();
+check("approving it ends the meeting 10 minutes early", planning.end?.dateTime === at(22, 50) && planning.start?.dateTime === at(22, 0), JSON.stringify(planning.end));
+const femi = await (await google("/calendars/primary/events/femi")).json();
+check("the other person's meeting is left alone", femi.start?.dateTime === at(23, 0));
+
 console.log(failures === 0 ? "\nALL PASSED" : `\n${failures} FAILED`);
 process.exit(failures === 0 ? 0 : 1);

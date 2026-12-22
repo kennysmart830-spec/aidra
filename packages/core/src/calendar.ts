@@ -123,6 +123,55 @@ export function backToBack(events: readonly CalEvent[], minGap = 5): BackToBack[
   return out;
 }
 
+/** A suggested short break between back-to-back meetings: one meeting you organise gets a little shorter. */
+export interface BufferSuggestion {
+  /** The meeting to shorten. */
+  event: CalEvent;
+  /** The other meeting of the pair. */
+  other: CalEvent;
+  start: Date;
+  end: Date;
+  /** Minutes of break there will be between the two. */
+  bufferMinutes: number;
+  /** Which end of the meeting moves. */
+  trim: "end" | "start";
+}
+
+/**
+ * For back-to-back meetings, suggests a break of 5 minutes (10 after a meeting
+ * of an hour or more) by ending the first meeting earlier, or, if you don't
+ * organise the first, starting the second later. Only meetings you organise
+ * are touched, and never one that would be left shorter than 20 minutes.
+ */
+export function suggestBuffer(pair: BackToBack): BufferSuggestion | null {
+  const lengthOf = (e: CalEvent) => (e.end.getTime() - e.start.getTime()) / 60_000;
+  const bufferMinutes = lengthOf(pair.before) >= 60 ? 10 : 5;
+  const cut = (bufferMinutes - pair.gapMinutes) * 60_000;
+  if (cut <= 0) return null;
+  const fits = (e: CalEvent) => !e.allDay && lengthOf(e) - cut / 60_000 >= 20;
+  if (pair.before.organizerSelf && fits(pair.before)) {
+    return {
+      event: pair.before,
+      other: pair.after,
+      start: pair.before.start,
+      end: new Date(pair.before.end.getTime() - cut),
+      bufferMinutes,
+      trim: "end",
+    };
+  }
+  if (pair.after.organizerSelf && fits(pair.after)) {
+    return {
+      event: pair.after,
+      other: pair.before,
+      start: new Date(pair.after.start.getTime() + cut),
+      end: pair.after.end,
+      bufferMinutes,
+      trim: "start",
+    };
+  }
+  return null;
+}
+
 /** Merges overlapping intervals. */
 export function mergeIntervals(intervals: readonly Interval[]): Interval[] {
   const sorted = [...intervals].filter((i) => i.end > i.start).sort((a, b) => a.start.getTime() - b.start.getTime());

@@ -2,11 +2,13 @@ import "server-only";
 import {
   affectsOthers,
   autonomyFor,
+  backToBack,
   clockTime,
   dayBounds,
   findClashes,
   freeSlots,
   localDate,
+  suggestBuffer,
   zonedTime,
   type ActionKind,
   type CalEvent,
@@ -132,12 +134,14 @@ export interface TodayView {
   timeZone: string;
   events: CalEvent[];
   clashCount: number;
+  backToBackCount: number;
 }
 
 /**
  * Today's events. For each clash where you organise the later event, Aidra
  * proposes moving it to the free slot closest to its planned time (between 09:00 and 19:00) and
- * puts that proposal in "Needs you" once.
+ * puts that proposal in "Needs you" once. For back-to-back meetings it
+ * suggests a short break the same way (see suggestBuffer in core).
  */
 export async function today(userId: string, now = new Date()): Promise<TodayView> {
   const { timeZone } = await userContext(userId);
@@ -181,7 +185,29 @@ export async function today(userId: string, now = new Date()): Promise<TodayView
       },
     );
   }
-  return { date, timeZone, events, clashCount: clashes.length };
+  // Back-to-back meetings: suggest a short break by trimming a meeting you organise (once, as a "Needs you" card).
+  const tight = backToBack(events);
+  for (const pair of tight) {
+    const buffer = suggestBuffer(pair);
+    if (!buffer || buffer.event.start.getTime() <= now.getTime()) continue;
+    const others = affectsOthers(buffer.event);
+    const at = clockTime(buffer.trim === "end" ? buffer.end : buffer.start, timeZone);
+    await askUser(
+      userId,
+      others ? "change_calendar_shared" : "add_buffer",
+      buffer.trim === "end" ? `End ${buffer.event.title} at ${at}?` : `Start ${buffer.event.title} at ${at}?`,
+      `It runs straight ${buffer.trim === "end" ? "into" : "after"} ${buffer.other.title}. This gives you ${buffer.bufferMinutes} minutes in between.${others ? " Guests are told when you approve." : ""}`,
+      {
+        kind: "calendar.move",
+        key: `buffer:${date}:${pair.before.id}:${pair.after.id}`,
+        eventId: buffer.event.id,
+        title: buffer.event.title,
+        start: buffer.start.toISOString(),
+        end: buffer.end.toISOString(),
+      },
+    );
+  }
+  return { date, timeZone, events, clashCount: clashes.length, backToBackCount: tight.length };
 }
 
 export type { NewEvent };

@@ -8,6 +8,7 @@ import {
   freeSlots,
   localDate,
   mergeIntervals,
+  suggestBuffer,
   timeZoneOffsetMinutes,
   zonedTime,
   type CalEvent,
@@ -104,5 +105,30 @@ describe("finding free time", () => {
     const busy = [{ start: at("2026-12-18T09:00:00Z"), end: at("2026-12-18T10:00:00Z") }];
     expect(freeSlots(busy, window, 30, { bufferMinutes: 15, limit: 1 })[0]?.start.toISOString().slice(11, 16)).toBe("10:15");
     expect(freeSlots([{ start: window.start, end: window.end }], window, 30)).toEqual([]);
+  });
+});
+
+describe("buffers between back-to-back meetings", () => {
+  const mine = { organizerSelf: true };
+  it("ends a meeting you organise 5 minutes early, or 10 after an hour or more", () => {
+    const short = suggestBuffer(backToBack([ev("a", "2027-01-14T09:00:00Z", "2027-01-14T09:30:00Z", mine), ev("b", "2027-01-14T09:30:00Z", "2027-01-14T10:00:00Z")])[0]!);
+    expect(short).toMatchObject({ trim: "end", bufferMinutes: 5 });
+    expect(short?.event.id).toBe("a");
+    expect(short?.end.toISOString()).toBe("2027-01-14T09:25:00.000Z");
+    const long = suggestBuffer(backToBack([ev("a", "2027-01-14T09:00:00Z", "2027-01-14T10:00:00Z", mine), ev("b", "2027-01-14T10:02:00Z", "2027-01-14T11:00:00Z")])[0]!);
+    expect(long).toMatchObject({ trim: "end", bufferMinutes: 10 });
+    expect(long?.end.toISOString()).toBe("2027-01-14T09:52:00.000Z"); // 8 more minutes on top of the 2 already free
+  });
+
+  it("starts the second meeting later when you only organise that one", () => {
+    const s = suggestBuffer(backToBack([ev("a", "2027-01-14T09:00:00Z", "2027-01-14T09:30:00Z"), ev("b", "2027-01-14T09:30:00Z", "2027-01-14T10:00:00Z", mine)])[0]!);
+    expect(s).toMatchObject({ trim: "start", bufferMinutes: 5 });
+    expect(s?.start.toISOString()).toBe("2027-01-14T09:35:00.000Z");
+    expect(s?.end.toISOString()).toBe("2027-01-14T10:00:00.000Z");
+  });
+
+  it("leaves alone meetings you don't organise and ones that would get too short", () => {
+    expect(suggestBuffer(backToBack([ev("a", "2027-01-14T09:00:00Z", "2027-01-14T09:30:00Z"), ev("b", "2027-01-14T09:30:00Z", "2027-01-14T10:00:00Z")])[0]!)).toBeNull();
+    expect(suggestBuffer(backToBack([ev("a", "2027-01-14T09:00:00Z", "2027-01-14T09:20:00Z", mine), ev("b", "2027-01-14T09:20:00Z", "2027-01-14T09:40:00Z", mine)])[0]!)).toBeNull();
   });
 });
