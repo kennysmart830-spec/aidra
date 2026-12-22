@@ -2,7 +2,23 @@
 
 Read this first. Update it at the end of every session (see "Handoff rule" in `CLAUDE.md`).
 
-## Latest session: review and fixes of the Duet branch
+## Latest: pull request #1 merged and live (22 December 2026, evening)
+
+- **Merged** with the owner's OK ("Yes, merge it", given in the Duet chat): pull request #1 (calendar actions,
+  breaks, focus time, repeat check), branch `duet/aidra-calendar-actions-33dykk` at `37c8edb`, into `main` as
+  merge commit `eb1b74d`. Checked before pushing: typecheck, 70 tests, web build.
+- **Live database (Neon project "aidra")**: migration 0004 applied (the "one open card per suggestion" index
+  `needs_you_open_key_idx`) and recorded in `drizzle.__drizzle_migrations` (id 5). There were no open cards, so
+  its "mark duplicates expired" step changed nothing.
+- **Deploy**: Vercel production `dpl_Fwpa28toAGEu8z29ge1ox84kt7fg` (commit `eb1b74d`) is READY on
+  https://aidra-one.vercel.app; /api/brain, the sign-in page and signed-out API checks answered normally; no
+  runtime errors in the first 15 minutes.
+- **Not merged**: pull requests #2 (Inbox), #3 (reminders), #4 (promises) and #5 (summaries) each need their own OK,
+  in that order. Their migrations still to apply when merged: 0005 (#3), 0006 (#4), 0007 (#5). **0004 is done.**
+- Still waiting on the owner: a card in Vercel (AI Gateway credit), Gmail access on the Google consent screen,
+  and an Expo access token.
+
+## Earlier session: review and fixes of the Duet branch
 
 - **Date:** 22 December 2026 (main Claude session, reviewing Claude Duet's work)
 - **Branch:** `duet/aidra-calendar-actions-33dykk` (pull request #1, not merged; merging deploys the live site, so the
