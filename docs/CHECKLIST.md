@@ -153,7 +153,8 @@ The first version people use every day: calendar, inbox, reminders, calls and a 
 - [x] Groundwork, no screen yet: read-only Gmail reader (recent inbox threads, one thread); nothing in the mailbox can be changed
 - [x] Groundwork, no screen yet: sorting rules: newsletters and no-reply mail go to Read later (unless its subject or preview looks urgent: security, payments, deadlines, travel changes), threads you wrote last to someone else go to Waiting on, due a chase after 3 days; Claude Haiku sorts the rest, with a safe fallback when its answer is unusable (urgent-looking machine mail to Act now, mail written to you to Reply); both your sign-in email and your Gmail address count as you; cost recorded per user
 - [ ] Sort mail into Act now, Reply, Waiting on, Read later, on the Inbox screen (design on the canvas first)
-- [ ] Short summaries of long threads
+- [x] Groundwork, no screen yet: short summaries of long threads (4 or more messages, or a long read): 1 to 3 plain sentences and what's asked of you; every name, date and amount must be in the thread, or there's no summary; kept per thread, so an unchanged thread is never summarised twice; Claude Haiku, cost recorded. Needs Gmail access to run
+- [ ] Thread summaries on the Inbox screen (design on the canvas first)
 - [ ] Learn your writing style from your sent mail: greetings, sign-offs, favourite phrases, formality per person
 - [ ] Learn from every edit you make to a draft
 - [ ] "How I write as you" page you can read and correct
@@ -163,7 +164,7 @@ The first version people use every day: calendar, inbox, reminders, calls and a 
 
 **Done when:** most drafts need only small edits before you send them.
 
-**Tested:** 23 mail-rule tests; mail sorting end-to-end against a fake Gmail and a fake AI, 25 of 25 checks (`apps/web/scripts/gmail-e2e.mjs`), including a Gmail address different from the sign-in email, urgent mail in Gmail's Updates tab, bad and missing model answers, the AI being down, Gmail rate limits, and Gmail only ever being read.
+**Tested:** 23 mail-rule tests; mail sorting end-to-end against a fake Gmail and a fake AI, 25 of 25 checks (`apps/web/scripts/gmail-e2e.mjs`), including a Gmail address different from the sign-in email, urgent mail in Gmail's Updates tab, bad and missing model answers, the AI being down, Gmail rate limits, and Gmail only ever being read. 9 summary tests; thread summaries end-to-end, 14 of 14 checks (`apps/web/scripts/summaries-e2e.mjs`), including invented names, bad answers, the AI being down, and never summarising an unchanged thread twice.
 
 ### 1.3 Tasks and reminders
 
@@ -208,12 +209,14 @@ The first version people use every day: calendar, inbox, reminders, calls and a 
 
 ### 1.7 Cost, speed and reliability
 
-- [ ] Route tasks by model: the top model plans and writes, the fast cheap model sorts and checks
-- [ ] Track AI cost per user per day
+- [x] Route tasks by model: Claude Sonnet 5.5 for conversation, Claude Haiku 5.5 for sorting mail, finding promises and summaries (`packages/core/src/models.ts`)
+- [x] Groundwork, no screen yet: AI cost per user per day and per job, in each user's time zone, and a check for users whose last 30 days passed about $8 (the Personal plan target); internal, for your monitoring only; users see no limits
 - [ ] Error alerts and uptime monitoring
 - [ ] Replies start in under 2 seconds
 
 **Done when:** AI costs for a typical user stay under about $8 a month, so the Personal plan makes a profit.
+
+**Tested:** 5 cost tests (days in the user's time zone, the 30-day window's edges); the internal report checked against the local database (30 days at $0.15 = $4.50, under the target; a user at $9.75 flagged).
 
 ### 1.8 Beta with the first 10 users
 

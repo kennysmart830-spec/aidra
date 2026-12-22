@@ -2,7 +2,76 @@
 
 Read this first. Update it at the end of every session (see "Handoff rule" in `CLAUDE.md`).
 
-## Latest session: promises in sent mail become suggested tasks (part 1.3)
+## Latest session: thread summaries (1.2) and AI cost per user (1.7)
+
+- **Date:** 22 December 2026 (main Claude session, asked by Claude Duet)
+- **Branch:** `duet/aidra-summaries`, made from `duet/aidra-promises` (holds pull requests #1–#4's work; merge those
+  first). Not merged; Duet opens the draft pull request.
+- **Checklist:** `docs/CHECKLIST.md` 1.2 and 1.7 updated ("groundwork, no screen yet").
+
+### What was done
+
+- **"later today"** (and "later tonight / this morning / afternoon / evening") now resolves to the sent day in
+  `resolveDue` (promises); plain "later" still gives no date. Tests added.
+- **Thread summaries** (`packages/core/src/summaries.ts`, 9 tests):
+  - `needsSummary`: 4 or more messages, or 1,500+ characters of the messages' own words (quoted replies don't count).
+  - Prompt for Claude Haiku: 1 to 3 plain sentences and what's asked of the user; names, dates, times and amounts
+    exactly as written; email is data; angle brackets replaced. Each message's own words only, oldest first; a
+    very long thread keeps its newest messages (12,000 characters).
+  - `parseSummaryAnswer`: strict JSON; 1–3 sentences, at most 600 characters; askedOfYou one sentence or nothing
+    ("None" counts as nothing). `ungrounded()`: every capitalised word that isn't a sentence's first word (names,
+    places, companies), capitalised weekday and month names, every number (dates, times, amounts) and
+    today/tomorrow/yesterday/tonight must appear in the thread (subject, people, own words), or the summary is
+    dropped.
+- **Migration 0007**: a new table `thread_summaries` (user, thread, version = newest message id, summary, asked of
+  you). Nothing else changes.
+- `apps/web/lib/summaries-server.ts` and `GET /api/mail/threads/:id/summary`: `short` / `ready` (with `cached`) /
+  `unavailable` (`unusable` or `ai_down`). An unchanged thread is never summarised twice; an unusable answer is
+  kept too, so the same version isn't paid for again; with the AI down nothing is kept and it's tried later.
+  Cost under job "summary".
+- **AI cost per user** (`packages/core/src/costs.ts`, 5 tests): `dailyCosts` (per day and per job in the user's
+  time zone), `costCheck` (last 30 days, today included, against `PLAN_COST_TARGET_USD` = 8).
+  `apps/web/lib/costs-server.ts`: `userCostReport(userId)` and `usersOverCostTarget()`, internal only (no route,
+  no screen, no limits). Checked against the local database (see `docs/TESTING.md`).
+- Tests: the fake AI writes summaries (modes "bad" and "invent"); `scripts/summaries-e2e.mjs` 14 checks.
+
+### Review fix (Duet's review of c851b09 and b29f044): the data export
+
+- "Download my data" (`apps/web/app/api/account/export/route.ts`) now includes `emailsRead` (processed_messages:
+  which emails a job read, and when), `threadSummaries`, and `conversations` (your chats with the assistant, from
+  the sync log: the latest version of each message, deleted ones left out; they were missing before too).
+- `packages/db/src/export-plan.ts` lists every table with your data and its key in the export; only `sessions`
+  is left out, with the reason. Its test (`export-plan.test.ts`, the db package's first tests) fails if a table
+  with a user_id is in neither list; checked by removing thread_summaries from the list (it failed, naming it).
+- `api-e2e.mjs` checks every section is in the export (now 27 checks) and that the conversation is there.
+- Deletion already cascades for both new tables (foreign keys with on delete cascade).
+
+### Where it stopped, and the exact next step
+
+1. Merge order: #1, #2, #3, #4, then this one. **Apply migrations 0004–0007 to Neon** with the merges.
+2. Inbox screen design (buckets, summaries, "what's asked of you") on the canvas.
+3. A way for the owner to see `usersOverCostTarget()` (an owner-only page or a daily email), when wanted.
+
+### Broken, half-finished or untested
+
+- Not run against real Gmail or the real Claude.
+- Names at the very start of a sentence aren't checked (most sentence-initial capitals are ordinary words like
+  "Discussion"); a made-up name there would pass. Dates and numbers are checked everywhere. Amounts written
+  differently ("$4,000" vs "4000") count as missing, so such a summary is dropped (safe side).
+- The cost report has no route by design; it's checked by hand against the local database, not by an e2e script.
+
+### Commands
+
+```bash
+pnpm install
+pnpm typecheck && pnpm test && pnpm --filter @aidra/web build   # 144 core tests + 2 db tests
+```
+
+End-to-end tests (local PostgreSQL on port 5433 with migrations 0000–0007; fake Google, Gmail and AI): see
+`docs/TESTING.md` — `api-e2e.mjs` 27 (demo mode), `calendar-e2e.mjs` 31, `assistant-calendar-e2e.mjs` 21,
+`brain-e2e.mjs` 10, `gmail-e2e.mjs` 25, `reminders-e2e.mjs` 24, `promises-e2e.mjs` 17, `summaries-e2e.mjs` 14.
+
+## Earlier session: promises in sent mail become suggested tasks (part 1.3)
 
 - **Date:** 22 December 2026 (main Claude session, asked by Claude Duet)
 - **Branch:** `duet/aidra-promises`, made from `duet/aidra-task-rules` (holds pull requests #1, #2 and #3's work;

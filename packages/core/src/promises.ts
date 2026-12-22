@@ -89,6 +89,7 @@ export function resolveDue(when: string, sentAt: Date, timeZone: string): string
   const w = when.toLowerCase().replace(/[.,!]/g, " ").replace(/\s+/g, " ").trim();
   if (!w) return null;
   const sent = localDate(sentAt, timeZone);
+  if (/\blater (today|tonight|this (morning|afternoon|evening))\b/.test(w)) return sent;
   if (/\bnext\b|\bsoon\b|\bshortly\b|\basap\b|\bsometime\b|\blater\b/.test(w)) return null;
   if (/\b(today|tonight|this (morning|afternoon|evening)|end of (the )?day|eod|cob)\b/.test(w)) return sent;
   if (/\btomorrow\b/.test(w)) return addDays(sent, 1);

@@ -15,7 +15,7 @@ import { createHash } from "node:crypto";
 import http from "node:http";
 
 const port = Number(process.argv[2] ?? 4466);
-let mode = { claude: "ok", backup: "ok", openrouter: "ok", triage: "ok", extract: "ok" };
+let mode = { claude: "ok", backup: "ok", openrouter: "ok", triage: "ok", extract: "ok", summary: "ok" };
 let log = [];
 
 const CLAUDE_REPLY = ["Your 3pm with Ada ", "is moved to Thursday ", "at 10:00, and I told her."];
@@ -48,6 +48,24 @@ http
       // Mail sorting (a one-off, non-streamed request). Each thread gets the bucket written in its
       // subject as "[act_now]" etc. (else "reply"). Modes: triage "ok", "bad" (not JSON), "partial" (first thread only).
       const systemText = typeof data.system === "string" ? data.system : (data.system ?? []).map((b) => b.text).join("\n");
+      // Thread summaries: names the people who wrote (from the thread), and asks the user to reply when a
+      // message has a question. Modes: summary "ok", "bad" (not JSON), "invent" (a name not in the thread).
+      if (systemText.startsWith("You summarise an email thread")) {
+        const user = data.messages[0].content;
+        const subject = /<thread subject="([^"]*)">/.exec(user)?.[1] ?? "";
+        const names = [...new Set([...user.matchAll(/<message from="([A-Z][a-z]+) \(/g)].map((m) => m[1]))];
+        log[log.length - 1].summary = subject;
+        const summary = mode.summary === "invent" ? "Ada and Tunde agreed it on Monday." : `${names.join(" and ") || "People"} wrote about ${subject.toLowerCase()}.`;
+        // Only the newest message counts: if it asks something, the user is asked to reply to its writer.
+        const last = [...user.matchAll(/<message from="([^"]+?)(?: \([^)]*\))?" [^>]*>\n([\s\S]*?)\n<\/message>/g)].at(-1);
+        const askedOfYou = last && last[2].trim().endsWith("?") ? `Reply to ${last[1]}.` : "";
+        const text = mode.summary === "bad" ? "This thread is about a budget." : JSON.stringify({ summary, askedOfYou });
+        return json(res, 200, {
+          id: "msg_summary", type: "message", role: "assistant", model: data.model, stop_reason: "end_turn", stop_sequence: null,
+          content: [{ type: "text", text }],
+          usage: { input_tokens: 900, output_tokens: 60, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 },
+        });
+      }
       // Promise finding: every "I'll / I will / I'm going to …" sentence in a message becomes a promise,
       // with the first "by X / on X / tomorrow / today / end of the week / in N days" as when.
       // Modes: extract "ok", "bad" (not JSON), "invent" (a quote that isn't in the email).

@@ -33,6 +33,8 @@ describe("due dates from the user's words", () => {
     expect(due("Wednesday")).toBe("2026-12-30"); // the Wednesday after, not the day it was sent
     expect(due("today")).toBe("2026-12-23");
     expect(due("by end of day")).toBe("2026-12-23");
+    expect(due("later today")).toBe("2026-12-23");
+    expect(due("later this afternoon")).toBe("2026-12-23");
     expect(due("tomorrow morning")).toBe("2026-12-24");
     expect(due("by the end of the week")).toBe("2026-12-25");
     expect(due("by end of the month")).toBe("2026-12-31");

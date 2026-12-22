@@ -36,7 +36,8 @@ DATABASE_URL=postgresql://postgres@127.0.0.1:5433/aidra_test BETTER_AUTH_SECRET=
 node scripts/api-e2e.mjs
 ```
 
-The last line prints `ALL PASSED` or the number of failures.
+The last line prints `ALL PASSED` or the number of failures. The export checks expect every section listed in
+`packages/db/src/export-plan.ts`; that file's own test (`pnpm test`) fails when a new table with a user_id isn't listed.
 
 ## Calendar end-to-end test (fake Google Calendar)
 
@@ -120,6 +121,30 @@ node scripts/promises-e2e.mjs
 It checks which sent messages are read (last 7 days, both of the user's addresses), that each goes to the AI once,
 the cards and their due days, approving one, and the safe paths (bad answer, invented quote, AI down). Gmail is
 only read. The cost of each request is in `ai_usage` with job `extract`.
+
+## Thread summaries
+
+Same set-up as "Mail sorting" (fake Gmail, fake AI, the mail and calendar test users), with migration 0007:
+
+```bash
+node scripts/summaries-e2e.mjs
+```
+
+## AI cost per user (internal)
+
+There is no route for this. To check `userCostReport` and `usersOverCostTarget` against the local database, from
+`apps/web`, call them with Node in server mode (the `server-only` guard allows it):
+
+```bash
+cat > /tmp/costcheck.mts <<'TS'
+import { userCostReport, usersOverCostTarget } from "./lib/costs-server.ts";
+console.log(await userCostReport("33333333-3333-4333-8333-333333333333"));
+console.log(await usersOverCostTarget());
+process.exit(0);
+TS
+cp /tmp/costcheck.mts ./costcheck.mts && DATABASE_URL=postgresql://postgres@127.0.0.1:5433/aidra_test \
+  node --conditions=react-server --import tsx ./costcheck.mts; rm ./costcheck.mts
+```
 
 ## Reminders
 
