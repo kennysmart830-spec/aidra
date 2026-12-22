@@ -28,7 +28,12 @@ export type Proposal =
       event: { title: string; start: string; end: string; attendees?: string[]; location?: string; focus?: boolean };
     }
   | { kind: "calendar.move"; key?: string; eventId: string; title: string; start: string; end: string }
-  | { kind: "calendar.cancel"; key?: string; eventId: string; title: string };
+  | { kind: "calendar.cancel"; key?: string; eventId: string; title: string }
+  /** A task Aidra suggests (e.g. a promise found in sent mail); source is "email:<messageId>". */
+  | { kind: "task.create"; key?: string; task: { title: string; notes?: string; dueAt?: string; source: string } };
+
+/** The calendar changes (everything but tasks). */
+export type CalendarProposal = Exclude<Proposal, { kind: "task.create" }>;
 
 export type Outcome =
   | { done: true; summary: string; event?: CalEvent; /** Nothing changed: it was already so. */ alreadyDone?: boolean }
@@ -43,11 +48,12 @@ async function userContext(userId: string) {
 }
 
 /** Records what Aidra did, with what is needed to undo it, and tells every device. */
-async function logAction(userId: string, kind: ActionKind, summary: string, undo: unknown) {
+async function logAction(userId: string, kind: ActionKind, summary: string, undo: unknown, { calendar = true } = {}) {
   const [row] = await db.insert(schema.actions).values({ userId, kind, summary, undo }).returning({ id: schema.actions.id });
   await appendSyncEvent(userId, { entity: "task", entityId: `action:${row!.id}`, op: "upsert", data: { kind: "activity", summary } }, null);
   // A calendar change: devices refresh their timeline.
-  await appendSyncEvent(userId, { entity: "event", entityId: "calendar", op: "upsert", data: { changedAt: new Date().toISOString() } }, null);
+  if (calendar)
+    await appendSyncEvent(userId, { entity: "event", entityId: "calendar", op: "upsert", data: { changedAt: new Date().toISOString() } }, null);
 }
 
 /** An open "Needs you" card for the proposal with this key, if there is one. */
@@ -122,6 +128,17 @@ export async function execute(
   { checked = false }: { checked?: boolean } = {},
 ): Promise<{ summary: string; event?: CalEvent }> {
   const { timeZone } = await userContext(userId);
+  if (proposal.kind === "task.create") {
+    const t = proposal.task;
+    const [task] = await db
+      .insert(schema.tasks)
+      .values({ userId, title: t.title, notes: t.notes ?? null, dueAt: t.dueAt ? new Date(t.dueAt) : null, source: t.source })
+      .returning({ id: schema.tasks.id });
+    await appendSyncEvent(userId, { entity: "task", entityId: task!.id, op: "upsert", data: { title: t.title, dueAt: t.dueAt ?? null, source: t.source } }, null);
+    const summary = `Added the task ${t.title}${t.dueAt ? `, due ${dayPhrase(new Date(t.dueAt), timeZone)}` : ""}`;
+    await logAction(userId, "remind_self", summary, { kind: "task.delete", taskId: task!.id }, { calendar: false });
+    return { summary };
+  }
   if (proposal.kind === "calendar.create") {
     const e = proposal.event;
     if (!checked) {
@@ -179,7 +196,7 @@ export async function execute(
  */
 export async function requestCalendarChange(
   userId: string,
-  proposal: Proposal,
+  proposal: CalendarProposal,
   ask: { title: string; detail: string },
 ): Promise<Outcome> {
   const { autonomy, timeZone } = await userContext(userId);

@@ -76,11 +76,13 @@ http
       const q = url.searchParams.get("q") ?? "";
       const days = Number(/newer_than:(\d+)d/.exec(q)?.[1] ?? 3650);
       const inboxOnly = q.includes("in:inbox");
+      const sentOnly = q.includes("in:sent");
       const max = Number(url.searchParams.get("maxResults") ?? 100);
       const latest = (t) => Math.min(...t.messages.map((m) => m.minutesAgo));
       const list = [...threads.values()]
         .filter((t) => latest(t) <= days * 1440)
         .filter((t) => !inboxOnly || t.messages.some((m) => (m.labelIds ?? ["INBOX"]).includes("INBOX")))
+        .filter((t) => !sentOnly || t.messages.some((m) => (m.labelIds ?? []).includes("SENT")))
         .sort((a, b) => latest(a) - latest(b))
         .slice(0, max);
       return send(res, 200, { threads: list.map((t) => ({ id: t.id })), resultSizeEstimate: list.length });

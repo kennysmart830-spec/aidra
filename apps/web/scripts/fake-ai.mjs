@@ -15,7 +15,7 @@ import { createHash } from "node:crypto";
 import http from "node:http";
 
 const port = Number(process.argv[2] ?? 4466);
-let mode = { claude: "ok", backup: "ok", openrouter: "ok", triage: "ok" };
+let mode = { claude: "ok", backup: "ok", openrouter: "ok", triage: "ok", extract: "ok" };
 let log = [];
 
 const CLAUDE_REPLY = ["Your 3pm with Ada ", "is moved to Thursday ", "at 10:00, and I told her."];
@@ -48,6 +48,28 @@ http
       // Mail sorting (a one-off, non-streamed request). Each thread gets the bucket written in its
       // subject as "[act_now]" etc. (else "reply"). Modes: triage "ok", "bad" (not JSON), "partial" (first thread only).
       const systemText = typeof data.system === "string" ? data.system : (data.system ?? []).map((b) => b.text).join("\n");
+      // Promise finding: every "I'll / I will / I'm going to …" sentence in a message becomes a promise,
+      // with the first "by X / on X / tomorrow / today / end of the week / in N days" as when.
+      // Modes: extract "ok", "bad" (not JSON), "invent" (a quote that isn't in the email).
+      if (systemText.startsWith("You find promises")) {
+        const user = data.messages[0].content;
+        const blocks = [...user.matchAll(/<message id="([^"]+)" sent="[^"]+">\nTo: [^\n]*\nSubject: [^\n]*\n([\s\S]*?)\n<\/message>/g)];
+        log[log.length - 1].extract = blocks.map((b) => b[1]);
+        const results = [];
+        for (const [, id, text] of blocks) {
+          for (const sentence of text.match(/\b(I'll|I will|I'm going to)[^.!?\n]*[.!?]?/g) ?? []) {
+            const when = /\b(by [A-Za-z]+|tomorrow|today|end of the week|in \d+ days|on [A-Z][a-z]+)\b/.exec(sentence)?.[1] ?? "";
+            const title = sentence.replace(/^(I'll|I will|I'm going to)\s+/, "").replace(/[.!?]$/, "").replace(/\s+(by|on) [A-Za-z]+$/, "");
+            results.push({ messageId: id, title: title.charAt(0).toUpperCase() + title.slice(1), for: "", quote: mode.extract === "invent" ? "I'll buy the team lunch on Friday." : sentence, when });
+          }
+        }
+        const text = mode.extract === "bad" ? "Here are the promises: one about a deck." : JSON.stringify({ results });
+        return json(res, 200, {
+          id: "msg_extract", type: "message", role: "assistant", model: data.model, stop_reason: "end_turn", stop_sequence: null,
+          content: [{ type: "text", text }],
+          usage: { input_tokens: 600, output_tokens: 120, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 },
+        });
+      }
       if (systemText.startsWith("You sort email threads")) {
         const user = data.messages[0].content;
         const threads = [...user.matchAll(/<thread id="([^"]+)">\nSubject: (.*)/g)].map((m) => ({ id: m[1], subject: m[2] }));

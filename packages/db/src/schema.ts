@@ -8,6 +8,7 @@ import {
   numeric,
   pgEnum,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   uniqueIndex,
@@ -227,6 +228,21 @@ export const needsYou = pgTable(
       .on(t.userId, sql`(${t.proposal}->>'key')`)
       .where(sql`${t.status} = 'open' and ${t.proposal} ? 'key'`),
   ],
+);
+
+/**
+ * Emails a background job has already read (e.g. "promises": sent mail checked
+ * for promises), so each message goes to the AI only once.
+ */
+export const processedMessages = pgTable(
+  "processed_messages",
+  {
+    userId: userRef(),
+    job: text("job").notNull(),
+    messageId: text("message_id").notNull(),
+    at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.job, t.messageId] })],
 );
 
 /** Activity log: everything Aidra did, with what is needed to undo it. */
