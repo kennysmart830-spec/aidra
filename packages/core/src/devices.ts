@@ -34,6 +34,7 @@ export function deviceNameFromUserAgent(userAgent: string | null | undefined): s
 }
 
 export const PLATFORMS: readonly Platform[] = ["ios", "android", "web"];
+/** Kinds a device may write through /api/sync. Reminders change only through /api/reminders. */
 export const ENTITY_KINDS: readonly EntityKind[] = ["task", "needs_you", "event", "message", "conversation"];
 
 export interface DeviceRegistration {

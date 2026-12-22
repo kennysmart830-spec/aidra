@@ -36,6 +36,13 @@
       "when": 1797955634041,
       "tag": "0004_open_card_once",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797958314603,
+      "tag": "0005_reminder_timing",
+      "breakpoints": true
     }
   ]
 }
