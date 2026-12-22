@@ -3,6 +3,9 @@
 // Usage: node scripts/fake-ai.mjs 4466
 // POST /__mode {claude, backup, openrouter}: each "ok", "down", "cut" (stops
 // halfway through) or "auth" (refuses the key). GET /__log lists the calls.
+// Calendar tools: when tools are offered and the newest user message contains
+// "TOOL <name> <json input>", Claude asks for that tool; after the tool result
+// comes back, it answers "Tool said: <result>".
 import http from "node:http";
 
 const port = Number(process.argv[2] ?? 4466);
@@ -39,8 +42,22 @@ http
       sse(res);
       const send = (event, payload) => res.write(`event: ${event}\ndata: ${JSON.stringify({ type: event, ...payload })}\n\n`);
       send("message_start", { message: { id: "msg_1", type: "message", role: "assistant", model: data.model, content: [], stop_reason: null, usage: { input_tokens: 50, output_tokens: 0 } } });
+      const last = data.messages[data.messages.length - 1];
+      const toolResult = Array.isArray(last.content) ? last.content.find((b) => b.type === "tool_result") : null;
+      const ask = typeof last.content === "string" ? /TOOL (\w+) (\{.*\})/.exec(last.content) : null;
+      log[log.length - 1].tools = (data.tools ?? []).map((t) => t.name);
+      if (toolResult) log[log.length - 1].toolResult = toolResult.content;
+      if (data.tools && ask) {
+        // Ask for a tool, as Claude does.
+        send("content_block_start", { index: 0, content_block: { type: "tool_use", id: `toolu_${log.length}`, name: ask[1], input: {} } });
+        send("content_block_delta", { index: 0, delta: { type: "input_json_delta", partial_json: ask[2] } });
+        send("content_block_stop", { index: 0 });
+        send("message_delta", { delta: { stop_reason: "tool_use" }, usage: { output_tokens: 20 } });
+        send("message_stop", {});
+        return res.end();
+      }
       send("content_block_start", { index: 0, content_block: { type: "text", text: "" } });
-      const parts = data.max_tokens <= 200 ? ["ready"] : CLAUDE_REPLY;
+      const parts = data.max_tokens <= 200 ? ["ready"] : toolResult ? [`Tool said: ${toolResult.content}`] : CLAUDE_REPLY;
       for (const [i, text] of parts.entries()) {
         if (mode.claude === "cut" && i === 1) {
           await wait(30);

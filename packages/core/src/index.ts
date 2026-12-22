@@ -8,3 +8,4 @@ export * from "./devices";
 export * from "./assistant";
 export * from "./calendar";
 export * from "./brains";
+export * from "./calendar-tools";

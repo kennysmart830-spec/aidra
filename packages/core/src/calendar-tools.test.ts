@@ -1,0 +1,117 @@
+import { describe, expect, it } from "vitest";
+import { assistantSystemPrompt } from "./assistant";
+import {
+  CALENDAR_TOOLS,
+  cancelAsk,
+  eventForTool,
+  isCalendarTool,
+  parseCreateInput,
+  parseListInput,
+  parseMoveInput,
+  parseToolTime,
+} from "./calendar-tools";
+
+const LONDON = "Europe/London";
+const NEW_YORK = "America/New_York";
+const now = new Date("2027-01-12T09:00:00Z"); // a Tuesday morning in London
+
+describe("calendar tools", () => {
+  it("offers four tools with the names the server knows", () => {
+    expect(CALENDAR_TOOLS.map((t) => t.name)).toEqual(["list_events", "create_event", "move_event", "cancel_event"]);
+    expect(isCalendarTool("create_event")).toBe(true);
+    expect(isCalendarTool("send_email")).toBe(false);
+  });
+
+  it("reads times in the user's time zone, including across a clock change", () => {
+    expect(parseToolTime("2027-01-14T15:30", LONDON)?.toISOString()).toBe("2027-01-14T15:30:00.000Z");
+    expect(parseToolTime("2027-01-14T15:30", NEW_YORK)?.toISOString()).toBe("2027-01-14T20:30:00.000Z");
+    expect(parseToolTime("2027-07-14T15:30", LONDON)?.toISOString()).toBe("2027-07-14T14:30:00.000Z");
+    expect(parseToolTime("2027-01-14T15:30:00+01:00", LONDON)?.toISOString()).toBe("2027-01-14T14:30:00.000Z");
+  });
+
+  it("refuses times it can't read", () => {
+    for (const bad of ["tomorrow at 3", "2027-02-30T10:00", "2027-01-14T25:00", "2027-01-14", 42, undefined]) {
+      expect(parseToolTime(bad, LONDON)).toBeNull();
+    }
+  });
+
+  it("checks list requests", () => {
+    expect(parseListInput({ date: "2027-01-14" })).toEqual({ ok: true, date: "2027-01-14", days: 1 });
+    expect(parseListInput({ date: "2027-01-14", days: 7 })).toEqual({ ok: true, date: "2027-01-14", days: 7 });
+    expect(parseListInput({ date: "14 Jan" }).ok).toBe(false);
+    expect(parseListInput({ date: "2027-01-14", days: 30 }).ok).toBe(false);
+  });
+
+  it("builds a private event, half an hour long by default", () => {
+    const r = parseCreateInput({ title: " Dentist ", start: "2027-01-14T10:00" }, LONDON, now);
+    expect(r).toMatchObject({
+      ok: true,
+      event: { title: "Dentist", start: "2027-01-14T10:00:00.000Z", end: "2027-01-14T10:30:00.000Z" },
+      ask: { title: "Add Dentist?" },
+    });
+    if (r.ok) expect(r.event.attendees).toBeUndefined();
+  });
+
+  it("builds an event with guests and says invitations wait for approval", () => {
+    const r = parseCreateInput(
+      { title: "Lunch with Ada", start: "2027-01-14T12:30", duration_minutes: 90, attendees: ["Ada@Example.com", "ada@example.com"] },
+      LONDON,
+      now,
+    );
+    expect(r).toMatchObject({ ok: true, event: { end: "2027-01-14T14:00:00.000Z", attendees: ["ada@example.com"] } });
+    if (r.ok) {
+      expect(r.ask.title).toBe("Add Lunch with Ada with ada@example.com?");
+      expect(r.ask.detail).toContain("Guests get an invitation when you approve");
+    }
+  });
+
+  it("refuses bad create requests with a reason the assistant can pass on", () => {
+    const cases: Record<string, unknown>[] = [
+      { start: "2027-01-14T10:00" },
+      { title: "X", start: "soon" },
+      { title: "X", start: "2027-01-14T10:00", end: "2027-01-14T09:00" },
+      { title: "X", start: "2027-01-14T10:00", duration_minutes: 2 },
+      { title: "X", start: "2027-01-14T10:00", end: "2027-01-16T10:00" },
+      { title: "X", start: "2027-01-11T10:00" },
+      { title: "X", start: "2027-01-14T10:00", attendees: ["Ada"] },
+    ];
+    for (const input of cases) {
+      const r = parseCreateInput(input, LONDON, now);
+      expect(r.ok, JSON.stringify(input)).toBe(false);
+      if (!r.ok) expect(r.error.length).toBeGreaterThan(5);
+    }
+  });
+
+  const standup = { title: "Standup", start: new Date("2027-01-14T09:00:00Z"), end: new Date("2027-01-14T09:15:00Z") };
+
+  it("moves an event and keeps its length", () => {
+    const r = parseMoveInput({ start: "2027-01-15T11:00" }, standup, LONDON, now);
+    expect(r).toMatchObject({ ok: true, start: "2027-01-15T11:00:00.000Z", end: "2027-01-15T11:15:00.000Z", ask: { title: "Move Standup to 11:00?" } });
+  });
+
+  it("refuses moves that make no sense", () => {
+    expect(parseMoveInput({ start: "2027-01-14T09:00" }, standup, LONDON, now)).toMatchObject({ ok: false, error: "The event is already at that time." });
+    expect(parseMoveInput({ start: "2027-01-10T09:00" }, standup, LONDON, now).ok).toBe(false);
+    expect(parseMoveInput({ start: "2027-01-15T11:00", end: "2027-01-15T10:00" }, standup, LONDON, now).ok).toBe(false);
+    expect(parseMoveInput({ start: "2027-01-15T11:00" }, { ...standup, allDay: true }, LONDON, now).ok).toBe(false);
+  });
+
+  it("describes a cancellation and an event in the user's time", () => {
+    expect(cancelAsk(standup, NEW_YORK)).toMatchObject({ title: "Cancel Standup?" });
+    expect(cancelAsk(standup, NEW_YORK).detail).toContain("2027-01-14 at 04:00");
+    expect(
+      eventForTool(
+        { id: "e1", ...standup, attendees: [{ email: "me@example.com", self: true }, { email: "ada@example.com" }], organizerSelf: true },
+        LONDON,
+      ),
+    ).toEqual({ id: "e1", title: "Standup", date: "2027-01-14", start: "09:00", end: "09:15", guests: 1, youOrganise: true });
+  });
+
+  it("tells the assistant about its calendar access", () => {
+    const base = { assistantName: "Aidra", userName: "Ada", timeZone: LONDON };
+    expect(assistantSystemPrompt(base)).toContain("not yet connected to the user's calendar");
+    expect(assistantSystemPrompt({ ...base, calendar: "tools" })).toContain("list_events first");
+    expect(assistantSystemPrompt({ ...base, calendar: "tools" })).toContain("never say a change is done when it is waiting");
+    expect(assistantSystemPrompt({ ...base, calendar: "unavailable" })).toContain("can't reach the calendar just now");
+  });
+});
