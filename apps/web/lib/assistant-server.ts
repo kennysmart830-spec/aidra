@@ -82,6 +82,8 @@ interface BrainResult {
   model: string;
   usage: TokenUsage;
   refused?: boolean;
+  /** How many rounds of tool calls ran before the answer. */
+  toolRounds?: number;
 }
 
 /** Thrown when a brain says nothing for too long. */
@@ -117,14 +119,19 @@ async function* runClaude(brain: Brain, input: BrainInput): AsyncGenerator<strin
   const usage: TokenUsage = { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0 };
   try {
     for (let round = 0; ; round++) {
-      const offerTools = input.tools && round < MAX_TOOL_ROUNDS;
+      // The tools stay the same on every round: Claude's thinking is tied to the
+      // system prompt, the tools and the history, so changing them mid-reply can
+      // fail the request. On the last round tool_choice "none" makes it answer.
+      const lastRound = round >= MAX_TOOL_ROUNDS;
       const stream = client.messages.stream(
         {
           model: brain.model,
           max_tokens: input.maxTokens,
           system: input.system,
           messages,
-          ...(offerTools ? { tools: [...input.tools!.definitions] } : {}),
+          ...(input.tools
+            ? { tools: [...input.tools.definitions], ...(lastRound ? { tool_choice: { type: "none" as const } } : {}) }
+            : {}),
           thinking: { type: "between_tools" },
           output_config: { effort: "low" },
           cache_control: { type: "ephemeral" },
@@ -143,8 +150,8 @@ async function* runClaude(brain: Brain, input: BrainInput): AsyncGenerator<strin
       usage.cacheReadTokens = (usage.cacheReadTokens ?? 0) + cacheRead;
 
       const calls = final.content.filter((b): b is Anthropic.ToolUseBlock => b.type === "tool_use");
-      if (final.stop_reason !== "tool_use" || calls.length === 0 || !offerTools) {
-        return { model: brain.model, usage, refused: final.stop_reason === "refusal" };
+      if (final.stop_reason !== "tool_use" || calls.length === 0 || !input.tools || lastRound) {
+        return { model: brain.model, usage, refused: final.stop_reason === "refusal", toolRounds: round };
       }
       // Run the tools one at a time (a change may depend on the look-up before it).
       const results: Anthropic.ToolResultBlockParam[] = [];
@@ -153,6 +160,7 @@ async function* runClaude(brain: Brain, input: BrainInput): AsyncGenerator<strin
         watch.touch();
         results.push({ type: "tool_result", tool_use_id: call.id, content: run.result, ...(run.isError ? { is_error: true } : {}) });
       }
+      // Claude's whole turn goes back unchanged, thinking blocks included (the API requires it).
       messages.push({ role: "assistant", content: final.content }, { role: "user", content: results });
       // Keep the words of each round apart.
       if (final.content.some((b) => b.type === "text")) yield "\n\n";
@@ -457,6 +465,12 @@ export interface BrainStatus {
 
 let lastCheck: { at: number; result: BrainStatus } | null = null;
 
+/** A harmless tool for the status check. */
+const STATUS_TOOLS: NonNullable<BrainInput["tools"]> = {
+  definitions: [{ name: "ping", description: "Returns the word ready.", input_schema: { type: "object", properties: {} } }],
+  run: async () => ({ result: "ready", isError: false }),
+};
+
 /**
  * A tiny real request to each brain on duty, to confirm it answers (cached for
  * 10 minutes, so it costs a fraction of a cent at most).
@@ -469,17 +483,28 @@ export async function checkBrain(): Promise<BrainStatus> {
     all.map(async (brain): Promise<ShiftStatus> => {
       try {
         let text = "";
+        // Claude shifts also make one tool call, so the check covers the tool
+        // round trip (Claude's turn and thinking sent back) as Aidra uses it.
+        const claude = brain.kind === "anthropic" || brain.kind === "gateway-claude";
         const run = runBrain(brain, {
           system: "You are a status check.",
-          messages: [{ role: "user", content: "Reply with the single word: ready" }],
+          messages: [
+            {
+              role: "user",
+              content: claude ? "Call the ping tool once, then reply with the single word it returned." : "Reply with the single word: ready",
+            },
+          ],
           maxTokens: 200,
+          ...(claude ? { tools: STATUS_TOOLS } : {}),
         });
         let step = await run.next();
         while (!step.done) {
           text += step.value;
           step = await run.next();
         }
-        return { label: brain.label, working: true, detail: `${step.value.model} answered: ${text.trim().slice(0, 30)}` };
+        const rounds = step.value.toolRounds ?? 0;
+        const toolNote = claude ? (rounds > 0 ? " (tool call worked)" : " (no tool call made)") : "";
+        return { label: brain.label, working: true, detail: `${step.value.model} answered: ${text.trim().slice(0, 30)}${toolNote}` };
       } catch (error) {
         return { label: brain.label, working: false, detail: explain(error) };
       }

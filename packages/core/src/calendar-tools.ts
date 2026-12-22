@@ -4,7 +4,7 @@
  * tested here; the server (apps/web/lib/calendar-tools-server.ts) carries
  * them out through the single door, requestCalendarChange().
  */
-import { clockTime, localDate, zonedTime, type CalEvent } from "./calendar";
+import { clockTime, dayPhraseStart, dayPhrase, localDate, zonedTime, type CalEvent } from "./calendar";
 
 /** A tool definition in the shape the Claude API expects. */
 export interface ToolDefinition {
@@ -182,7 +182,7 @@ export function parseCreateInput(input: Record<string, unknown>, timeZone: strin
   const location = input.location === undefined ? undefined : text(input.location, 300);
   if (input.location !== undefined && !location) return { ok: false, error: "location must be up to 300 characters." };
 
-  const when = `${localDate(start, timeZone)} at ${clockTime(start, timeZone)}`;
+  const when = `${dayPhraseStart(start, timeZone, now)} at ${clockTime(start, timeZone)}`;
   const guests = attendees ? ` with ${attendees.join(", ")}` : "";
   return {
     ok: true,
@@ -238,16 +238,20 @@ export function parseMoveInput(
     end: end.toISOString(),
     ask: {
       title: `Move ${event.title} to ${clockTime(start, timeZone)}?`,
-      detail: `From ${localDate(event.start, timeZone)} at ${clockTime(event.start, timeZone)} to ${localDate(start, timeZone)} at ${clockTime(start, timeZone)}.`,
+      detail: `From ${clockTime(event.start, timeZone)} ${dayPhrase(event.start, timeZone, now)} to ${clockTime(start, timeZone)} ${dayPhrase(start, timeZone, now)}.`,
     },
   };
 }
 
 /** The approval card for cancelling an event. */
-export function cancelAsk(event: Pick<CalEvent, "title" | "start">, timeZone: string): { title: string; detail: string } {
+export function cancelAsk(
+  event: Pick<CalEvent, "title" | "start">,
+  timeZone: string,
+  now: Date = new Date(),
+): { title: string; detail: string } {
   return {
     title: `Cancel ${event.title}?`,
-    detail: `${localDate(event.start, timeZone)} at ${clockTime(event.start, timeZone)}. Guests are told it's cancelled when you approve.`,
+    detail: `${dayPhraseStart(event.start, timeZone, now)} at ${clockTime(event.start, timeZone)}. Guests are told it's cancelled when you approve.`,
   };
 }
 

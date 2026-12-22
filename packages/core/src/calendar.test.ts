@@ -8,6 +8,8 @@ import {
   freeSlots,
   localDate,
   mergeIntervals,
+  dayPhrase,
+  dayPhraseStart,
   suggestBuffer,
   timelineRows,
   timeZoneOffsetMinutes,
@@ -132,6 +134,14 @@ describe("buffers between back-to-back meetings", () => {
     expect(suggestBuffer(backToBack([ev("a", "2027-01-14T09:00:00Z", "2027-01-14T09:30:00Z"), ev("b", "2027-01-14T09:30:00Z", "2027-01-14T10:00:00Z")])[0]!)).toBeNull();
     expect(suggestBuffer(backToBack([ev("a", "2027-01-14T09:00:00Z", "2027-01-14T09:20:00Z", mine), ev("b", "2027-01-14T09:20:00Z", "2027-01-14T09:40:00Z", mine)])[0]!)).toBeNull();
   });
+
+  it("never trims a protected focus block", () => {
+    const focus = { ...ev("b", "2027-01-14T09:30:00Z", "2027-01-14T11:00:00Z", mine), focus: true };
+    expect(suggestBuffer(backToBack([ev("a", "2027-01-14T09:00:00Z", "2027-01-14T09:30:00Z"), focus])[0]!)).toBeNull();
+    // When the meeting before it is yours, that one ends early instead.
+    const s = suggestBuffer(backToBack([ev("a", "2027-01-14T09:00:00Z", "2027-01-14T09:30:00Z", mine), focus])[0]!);
+    expect(s?.event.id).toBe("a");
+  });
 });
 
 describe("focus blocks on the timeline", () => {
@@ -142,5 +152,20 @@ describe("focus blocks on the timeline", () => {
       new Date("2027-01-14T09:00:00Z"),
     );
     expect(rows.map((r) => r.detail)).toEqual(["Protected by Aidra", "30 min"]);
+  });
+});
+
+describe("days in plain words", () => {
+  const now = new Date("2026-12-22T16:00:00Z");
+  it("says today, tomorrow, or the day by name", () => {
+    expect(dayPhrase(new Date("2026-12-22T19:00:00Z"), "Europe/London", now)).toBe("today");
+    expect(dayPhrase(new Date("2026-12-23T09:00:00Z"), "Europe/London", now)).toBe("tomorrow");
+    expect(dayPhrase(new Date("2026-12-30T09:00:00Z"), "Europe/London", now)).toBe("on Wednesday 30 December");
+    expect(dayPhrase(new Date("2027-01-04T09:00:00Z"), "Europe/London", now)).toBe("on Monday 4 January 2027");
+    expect(dayPhraseStart(new Date("2026-12-23T09:00:00Z"), "Europe/London", now)).toBe("Tomorrow");
+  });
+  it("counts days in the user's time zone", () => {
+    // 01:00 on the 23rd in London is still the 22nd in New York.
+    expect(dayPhrase(new Date("2026-12-23T01:00:00Z"), "America/New_York", now)).toBe("today");
   });
 });

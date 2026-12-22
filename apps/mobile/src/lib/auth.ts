@@ -25,7 +25,11 @@ export const authClient = createAuthClient({
 
 /** Calls an Aidra API route as the signed-in user. */
 export async function api(path: string, init: RequestInit = {}): Promise<Response> {
-  const cookie = await authClient.getCookie();
+  // If the secure storage can't be read (it doesn't exist in a web preview),
+  // send the request without the cookie; the server says if sign-in is needed.
+  const cookie = await Promise.resolve()
+    .then(() => authClient.getCookie())
+    .catch(() => "");
   return fetch(`${API_URL}${path}`, {
     ...init,
     headers: {

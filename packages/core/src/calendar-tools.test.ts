@@ -109,7 +109,7 @@ describe("calendar tools", () => {
 
   it("describes a cancellation and an event in the user's time", () => {
     expect(cancelAsk(standup, NEW_YORK)).toMatchObject({ title: "Cancel Standup?" });
-    expect(cancelAsk(standup, NEW_YORK).detail).toContain("2027-01-14 at 04:00");
+    expect(cancelAsk(standup, NEW_YORK, new Date("2027-01-10T12:00:00Z")).detail).toContain("On Thursday 14 January at 04:00");
     expect(
       eventForTool(
         { id: "e1", ...standup, attendees: [{ email: "me@example.com", self: true }, { email: "ada@example.com" }], organizerSelf: true },

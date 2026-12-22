@@ -95,7 +95,7 @@ export async function runCalendarTool(
       );
     }
     return outcomeResult(
-      await requestCalendarChange(userId, { kind: "calendar.cancel", eventId: event.id, title: event.title }, cancelAsk(event, timeZone)),
+      await requestCalendarChange(userId, { kind: "calendar.cancel", eventId: event.id, title: event.title }, cancelAsk(event, timeZone, now)),
     );
   } catch (error) {
     if (error instanceof CalendarNotConnected) return problem("The user's Google Calendar isn't connected. Ask them to connect it on the Today page.");

@@ -5,7 +5,12 @@
 // halfway through) or "auth" (refuses the key). GET /__log lists the calls.
 // Calendar tools: when tools are offered and the newest user message contains
 // "TOOL <name> <json input>", Claude asks for that tool; after the tool result
-// comes back, it answers "Tool said: <result>".
+// comes back, it answers "Tool said: <result>". "TOOLLOOP" makes it ask for
+// list_events every round until tool_choice is "none".
+// Like the real API, it refuses (400) a request whose history has tool calls
+// but no tools, and one whose thinking blocks came back changed or after the
+// system prompt, tools or earlier messages changed (the history-editing check).
+import { createHash } from "node:crypto";
 import http from "node:http";
 
 const port = Number(process.argv[2] ?? 4466);
@@ -39,19 +44,48 @@ http
       log.push({ service: "claude", model: data.model, continuing: String(data.system).includes("<reply_so_far>") });
       if (mode.claude === "auth") return json(res, 401, { type: "error", error: { type: "authentication_error", message: "bad key" } });
       if (mode.claude === "down") return json(res, 529, { type: "error", error: { type: "overloaded_error", message: "Overloaded" } });
+      // The checks the real API makes on a tool conversation.
+      const blocks = (m) => (Array.isArray(m.content) ? m.content : []);
+      const hasToolBlocks = data.messages.some((m) => blocks(m).some((b) => b.type === "tool_use" || b.type === "tool_result"));
+      if (hasToolBlocks && !data.tools)
+        return json(res, 400, { type: "error", error: { type: "invalid_request_error", message: "Requests which include tool_use or tool_result blocks must define tools." } });
+      const prefixSignature = (upTo) =>
+        createHash("sha256").update(JSON.stringify([data.system, data.tools ?? null, data.messages.slice(0, upTo)])).digest("hex");
+      for (const [i, m] of data.messages.entries()) {
+        for (const b of blocks(m)) {
+          if (b.type === "thinking" && b.signature !== prefixSignature(i))
+            return json(res, 400, { type: "error", error: { type: "invalid_request_error", message: "thinking block does not match the conversation it came from" } });
+        }
+      }
       sse(res);
       const send = (event, payload) => res.write(`event: ${event}\ndata: ${JSON.stringify({ type: event, ...payload })}\n\n`);
       send("message_start", { message: { id: "msg_1", type: "message", role: "assistant", model: data.model, content: [], stop_reason: null, usage: { input_tokens: 50, output_tokens: 0 } } });
       const last = data.messages[data.messages.length - 1];
       const toolResult = Array.isArray(last.content) ? last.content.find((b) => b.type === "tool_result") : null;
-      const ask = typeof last.content === "string" ? /TOOL (\w+) (\{.*\})/.exec(last.content) : null;
+      const typed = [...data.messages].reverse().find((m) => m.role === "user" && typeof m.content === "string");
+      const looping = (typed?.content ?? "").includes("TOOLLOOP");
+      const statusPing = (data.tools ?? []).some((t) => t.name === "ping") && !toolResult;
+      const ask = looping
+        ? [null, "list_events", JSON.stringify({ date: new Date().toISOString().slice(0, 10) })]
+        : statusPing
+          ? [null, "ping", "{}"]
+          : typeof last.content === "string"
+          ? /TOOL (\w+) (\{.*\})/.exec(last.content)
+          : null;
       log[log.length - 1].tools = (data.tools ?? []).map((t) => t.name);
+      log[log.length - 1].toolChoice = data.tool_choice?.type ?? "auto";
       if (toolResult) log[log.length - 1].toolResult = toolResult.content;
-      if (data.tools && ask) {
-        // Ask for a tool, as Claude does.
-        send("content_block_start", { index: 0, content_block: { type: "tool_use", id: `toolu_${log.length}`, name: ask[1], input: {} } });
-        send("content_block_delta", { index: 0, delta: { type: "input_json_delta", partial_json: ask[2] } });
+      if (data.tools && ask && data.tool_choice?.type !== "none") {
+        // Ask for a tool, as Claude does: a short progress note (a thinking
+        // block, signed for this exact conversation), then the tool call.
+        const signature = prefixSignature(data.messages.length);
+        send("content_block_start", { index: 0, content_block: { type: "thinking", thinking: "", signature: "" } });
+        send("content_block_delta", { index: 0, delta: { type: "thinking_delta", thinking: "Checking the calendar." } });
+        send("content_block_delta", { index: 0, delta: { type: "signature_delta", signature } });
         send("content_block_stop", { index: 0 });
+        send("content_block_start", { index: 1, content_block: { type: "tool_use", id: `toolu_${log.length}`, name: ask[1], input: {} } });
+        send("content_block_delta", { index: 1, delta: { type: "input_json_delta", partial_json: ask[2] } });
+        send("content_block_stop", { index: 1 });
         send("message_delta", { delta: { stop_reason: "tool_use" }, usage: { output_tokens: 20 } });
         send("message_stop", {});
         return res.end();

@@ -112,6 +112,24 @@ check("the focus block is marked as protected", /"title":"Focus time"[^}]*"prote
 reply = await say(token, tool("create_event", { title: "Deep work", start: `${tomorrow}T13:00`, focus: true, attendees: ["ada@example.com"] }));
 check("a focus block can't have guests", reply.includes("can't have guests"), reply.slice(0, 160));
 
+// 9b. A tool round sends Claude's whole turn back (its signed thinking block too) with the same
+// tools; the fake AI refuses anything else, as the real API does. After 6 rounds Aidra stops
+// the tool calls with tool_choice "none", without changing the tools.
+await fetch(fakeAi + "/__mode", { method: "POST", body: JSON.stringify({}) });
+reply = await say(token, "TOOLLOOP keep checking");
+const loop = await (await fetch(fakeAi + "/__log")).json();
+const claudeCalls = loop.filter((c) => c.service === "claude");
+check(
+  "after 6 tool rounds Aidra answers, keeping the same tools",
+  claudeCalls.length === 7 &&
+    claudeCalls.every((c) => c.tools?.length === 4) &&
+    claudeCalls.slice(0, 6).every((c) => c.toolChoice === "auto") &&
+    claudeCalls[6].toolChoice === "none" &&
+    reply.startsWith("Tool said:"),
+  JSON.stringify(claudeCalls.map((c) => c.toolChoice)) + " " + reply.slice(0, 80),
+);
+check("no brain failed or handed over during the tool rounds", loop.every((c) => c.service === "claude"), JSON.stringify(loop.map((c) => c.service)));
+
 // 10. Without a calendar, no tools are offered
 await fetch(fakeAi + "/__mode", { method: "POST", body: JSON.stringify({}) });
 reply = await say(noCalendarToken, tool("create_event", { title: "X", start: `${tomorrow}T10:00` }));

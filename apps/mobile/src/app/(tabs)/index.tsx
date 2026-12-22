@@ -51,12 +51,15 @@ const toCard = (n: { id: string; title: string; detail: string | null }): Card =
   title: n.title,
   detail: n.detail ?? "",
   approveLabel: "Yes, do it",
-  secondaryLabel: "No",
+  secondaryLabel: "Not now",
 });
 
 /** Loads today's calendar and the open "Needs you" cards for a signed-in user. */
 async function loadDay(): Promise<Day> {
-  const [calendar, needs] = await Promise.all([api("/api/calendar/today"), api("/api/needs-you")]);
+  // The calendar first: loading today's calendar is what adds Aidra's new
+  // suggestions (clashes, breaks) to "Needs you", so the cards come after it.
+  const calendar = await api("/api/calendar/today");
+  const needs = await api("/api/needs-you");
   const items = needs.ok ? ((await needs.json()) as { items: { id: string; title: string; detail: string | null }[] }).items : [];
   const cards = items.map(toCard);
   if (calendar.status === 409) return { kind: "connect", cards };

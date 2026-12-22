@@ -51,6 +51,7 @@ check("OpenRouter takes a shift when the Gateway is down", reply === "Here is a 
 await mode({ claude: "ok", backup: "auth", openrouter: "ok" });
 const status = await (await fetch(base + "/api/brain")).json();
 check("brain status lists each shift", status.shifts?.length === 3 && status.working, JSON.stringify(status));
+check("brain status checks Claude's tool round trip", status.shifts?.[0]?.detail?.includes("(tool call worked)"), status.shifts?.[0]?.detail);
 check("brain status explains a refused key", status.shifts?.[1]?.detail?.includes("did not accept"), status.shifts?.[1]?.detail);
 
 console.log(failures ? `\n${failures} FAILED` : "\nALL PASSED");

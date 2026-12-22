@@ -6,6 +6,7 @@ import {
   changeKey,
   clockTime,
   dayBounds,
+  dayPhrase,
   findClashes,
   findSameEvent,
   freeSlots,
@@ -90,25 +91,49 @@ export async function askUser(
       .limit(1);
     if (existing) return existing.id;
   }
+  // The database allows one open card per key (needs_you_open_key_idx): if a
+  // request running at the same moment made it first, use that card.
   const [row] = await db
     .insert(schema.needsYou)
     .values({ userId, actionKind, title, detail, proposal })
+    .onConflictDoNothing()
     .returning({ id: schema.needsYou.id });
+  if (!row) {
+    const existing = proposal.key ? await openCard(userId, proposal.key) : undefined;
+    if (existing) return existing.id;
+    throw new Error("Could not save the Needs you card.");
+  }
   await appendSyncEvent(
     userId,
-    { entity: "needs_you", entityId: row!.id, op: "upsert", data: { title, detail, actionKind } },
+    { entity: "needs_you", entityId: row.id, op: "upsert", data: { title, detail, actionKind } },
     null,
   );
-  return row!.id;
+  return row.id;
 }
 
-/** Carries out an approved (or allowed) proposal. */
-export async function execute(userId: string, proposal: Proposal): Promise<{ summary: string; event?: CalEvent }> {
+/**
+ * Carries out an approved (or allowed) proposal. An event that is already on
+ * the calendar is not added again (two identical cards approved one after the
+ * other); `checked` skips that look-up when the caller has just made it.
+ */
+export async function execute(
+  userId: string,
+  proposal: Proposal,
+  { checked = false }: { checked?: boolean } = {},
+): Promise<{ summary: string; event?: CalEvent }> {
   const { timeZone } = await userContext(userId);
   if (proposal.kind === "calendar.create") {
     const e = proposal.event;
+    if (!checked) {
+      const same = findSameEvent(await listEvents(userId, { start: new Date(e.start), end: new Date(e.end) }), e);
+      if (same)
+        return {
+          event: same,
+          summary: `${same.title} is already on your calendar at ${clockTime(same.start, timeZone)} ${dayPhrase(same.start, timeZone)}`,
+        };
+    }
     const created = await createEvent(userId, { ...e, start: new Date(e.start), end: new Date(e.end) });
-    const summary = `Added ${created.title} at ${clockTime(created.start, timeZone)} on ${localDate(created.start, timeZone)}`;
+    const summary = `Added ${created.title} at ${clockTime(created.start, timeZone)} ${dayPhrase(created.start, timeZone)}`;
     await logAction(userId, (e.attendees?.length ?? 0) > 0 ? "change_calendar_shared" : "change_calendar_self", summary, {
       kind: "calendar.cancel",
       eventId: created.id,
@@ -121,8 +146,8 @@ export async function execute(userId: string, proposal: Proposal): Promise<{ sum
     // A break before the next meeting only moves the end: say so, rather than "moved".
     const summary =
       moved.start.getTime() === before.start.getTime()
-        ? `Ended ${moved.title} at ${clockTime(moved.end, timeZone)} on ${localDate(moved.end, timeZone)}`
-        : `Moved ${moved.title} to ${clockTime(moved.start, timeZone)} on ${localDate(moved.start, timeZone)}`;
+        ? `Ended ${moved.title} at ${clockTime(moved.end, timeZone)} ${dayPhrase(moved.end, timeZone)}`
+        : `Moved ${moved.title} to ${clockTime(moved.start, timeZone)} ${dayPhrase(moved.start, timeZone)}`;
     await logAction(userId, affectsOthers(before) ? "change_calendar_shared" : "change_calendar_self", summary, {
       kind: "calendar.move",
       eventId: before.id,
@@ -172,7 +197,7 @@ export async function requestCalendarChange(
         done: true,
         alreadyDone: true,
         event: same,
-        summary: `${same.title} is already on your calendar at ${clockTime(same.start, timeZone)} on ${localDate(same.start, timeZone)}`,
+        summary: `${same.title} is already on your calendar at ${clockTime(same.start, timeZone)} ${dayPhrase(same.start, timeZone)}`,
       };
     others = (e.attendees?.length ?? 0) > 0;
   } else {
@@ -189,7 +214,7 @@ export async function requestCalendarChange(
   }
   const kind: ActionKind = others ? "change_calendar_shared" : "change_calendar_self";
   if (autonomyFor(kind, autonomy) === "do") {
-    const result = await execute(userId, proposal);
+    const result = await execute(userId, proposal, { checked: true });
     return { done: true, ...result };
   }
   const id = await askUser(userId, kind, ask.title, ask.detail, { ...proposal, key }, "while-open");
