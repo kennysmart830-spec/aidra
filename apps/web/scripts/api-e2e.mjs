@@ -65,6 +65,12 @@ check("empty message refused", (await laptop("/api/assistant", { method: "POST",
 const exp = await laptop("/api/account/export");
 const data = await exp.json();
 check("export downloads my data without secrets", exp.headers.get("content-disposition")?.includes("attachment") && data.devices.length === 2 && !JSON.stringify(data).includes(process.env.TOKEN_A ?? "local-test-token"));
+// Every section of the export, as listed in packages/db/src/export-plan.ts (whose own test catches a new table
+// that isn't listed there). A section missing here means the export route forgot it.
+const EXPORT_KEYS = ["profile", "devices", "linkedAccounts", "tasks", "reminders", "approvals", "activity", "memory", "writingStyle", "aiUsage", "emailsRead", "threadSummaries", "conversations"];
+const missingSections = EXPORT_KEYS.filter((k) => !(k in data));
+check("export has every section of my data", missingSections.length === 0, missingSections.join(", "));
+check("export includes my conversation with the assistant", data.conversations?.some((c) => c.entity === "message" && typeof c.data?.text === "string"), String(data.conversations?.length));
 check("sign out the phone remotely", (await laptop(`/api/devices/${d2.id}`, { method: "DELETE" })).ok);
 check("signed-out phone can no longer use the account", (await phone("/api/devices")).status === 401);
 check("delete needs confirmation", (await laptop("/api/account", { method: "DELETE", body: "{}" })).status === 400);

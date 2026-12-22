@@ -36,7 +36,8 @@ DATABASE_URL=postgresql://postgres@127.0.0.1:5433/aidra_test BETTER_AUTH_SECRET=
 node scripts/api-e2e.mjs
 ```
 
-The last line prints `ALL PASSED` or the number of failures.
+The last line prints `ALL PASSED` or the number of failures. The export checks expect every section listed in
+`packages/db/src/export-plan.ts`; that file's own test (`pnpm test`) fails when a new table with a user_id isn't listed.
 
 ## Calendar end-to-end test (fake Google Calendar)
 

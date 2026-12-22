@@ -35,6 +35,17 @@ Read this first. Update it at the end of every session (see "Handoff rule" in `C
   no screen, no limits). Checked against the local database (see `docs/TESTING.md`).
 - Tests: the fake AI writes summaries (modes "bad" and "invent"); `scripts/summaries-e2e.mjs` 14 checks.
 
+### Review fix (Duet's review of c851b09 and b29f044): the data export
+
+- "Download my data" (`apps/web/app/api/account/export/route.ts`) now includes `emailsRead` (processed_messages:
+  which emails a job read, and when), `threadSummaries`, and `conversations` (your chats with the assistant, from
+  the sync log: the latest version of each message, deleted ones left out; they were missing before too).
+- `packages/db/src/export-plan.ts` lists every table with your data and its key in the export; only `sessions`
+  is left out, with the reason. Its test (`export-plan.test.ts`, the db package's first tests) fails if a table
+  with a user_id is in neither list; checked by removing thread_summaries from the list (it failed, naming it).
+- `api-e2e.mjs` checks every section is in the export (now 27 checks) and that the conversation is there.
+- Deletion already cascades for both new tables (foreign keys with on delete cascade).
+
 ### Where it stopped, and the exact next step
 
 1. Merge order: #1, #2, #3, #4, then this one. **Apply migrations 0004–0007 to Neon** with the merges.
@@ -53,11 +64,11 @@ Read this first. Update it at the end of every session (see "Handoff rule" in `C
 
 ```bash
 pnpm install
-pnpm typecheck && pnpm test && pnpm --filter @aidra/web build   # 144 tests
+pnpm typecheck && pnpm test && pnpm --filter @aidra/web build   # 144 core tests + 2 db tests
 ```
 
 End-to-end tests (local PostgreSQL on port 5433 with migrations 0000–0007; fake Google, Gmail and AI): see
-`docs/TESTING.md` — `api-e2e.mjs` 25 (demo mode), `calendar-e2e.mjs` 31, `assistant-calendar-e2e.mjs` 21,
+`docs/TESTING.md` — `api-e2e.mjs` 27 (demo mode), `calendar-e2e.mjs` 31, `assistant-calendar-e2e.mjs` 21,
 `brain-e2e.mjs` 10, `gmail-e2e.mjs` 25, `reminders-e2e.mjs` 24, `promises-e2e.mjs` 17, `summaries-e2e.mjs` 14.
 
 ## Earlier session: promises in sent mail become suggested tasks (part 1.3)
