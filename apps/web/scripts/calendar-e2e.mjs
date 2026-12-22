@@ -1,7 +1,7 @@
 // End-to-end calendar test against a fake Google Calendar. See docs/TESTING.md.
 // Needs: the app running with AIDRA_TEST_GOOGLE_API / AIDRA_TEST_GOOGLE_TOKEN,
 // the fake calendar (scripts/fake-google-calendar.mjs), and the seeded test user.
-// The test user's time zone is set to one where it is daytime now, so the
+// The test user's time zone is set to one where it is 08:00-14:59 now, so the
 // clash test always has free time left before 19:00 (it runs at any hour).
 const base = process.env.AIDRA_URL ?? "http://localhost:3124";
 const fake = process.env.FAKE_GOOGLE ?? "http://localhost:4455";
@@ -10,7 +10,7 @@ const noCalendarToken = process.env.TOKEN_B ?? "no-cal-token";
 const hourIn = (zone) => Number(new Intl.DateTimeFormat("en-GB", { timeZone: zone, hour: "numeric", hourCycle: "h23" }).format(new Date()));
 const tz =
   ["Europe/London", "America/New_York", "America/Los_Angeles", "Pacific/Honolulu", "Pacific/Auckland", "Australia/Sydney", "Asia/Tokyo", "Asia/Kolkata", "Europe/Berlin"]
-    .find((zone) => hourIn(zone) >= 8 && hourIn(zone) <= 16) ?? "Europe/London";
+    .find((zone) => hourIn(zone) >= 8 && hourIn(zone) <= 14) ?? "Europe/London";
 
 let failures = 0;
 const check = (name, ok, extra = "") => {
