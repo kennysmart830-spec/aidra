@@ -181,3 +181,21 @@ export async function listRecentThreads(userId: string, { days = 7, max = 30 } =
   }
   return threads;
 }
+
+/**
+ * Messages the user sent in the last `days` days (default 7), oldest first,
+ * with their plain-text bodies. Read-only, like everything here.
+ */
+export async function listSentMessages(userId: string, { days = 7, max = 50 } = {}): Promise<(MailMessage & { body?: string })[]> {
+  const q = encodeURIComponent(`in:sent newer_than:${Math.max(1, Math.floor(days))}d`);
+  const list = await gmail<{ threads?: { id: string }[] }>(userId, `/users/me/threads?maxResults=${Math.min(100, Math.max(1, max))}&q=${q}`);
+  const ids = (list.threads ?? []).map((t) => t.id);
+  const since = Date.now() - days * 86_400_000;
+  const out: (MailMessage & { body?: string })[] = [];
+  for (let i = 0; i < ids.length; i += 5) {
+    const threads = await Promise.all(ids.slice(i, i + 5).map((id) => getThread(userId, id, { body: true })));
+    for (const t of threads)
+      for (const m of t.messages) if (m.labels.includes("SENT") && m.sentAt.getTime() >= since) out.push(m as MailMessage & { body?: string });
+  }
+  return out.sort((a, b) => a.sentAt.getTime() - b.sentAt.getTime());
+}

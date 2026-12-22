@@ -11,3 +11,4 @@ export * from "./brains";
 export * from "./calendar-tools";
 export * from "./mail";
 export * from "./tasks";
+export * from "./promises";
