@@ -179,3 +179,25 @@ The test switch (`AIDRA_TEST_AI_URL`) only works against a local database. The f
 a tool conversation: it refuses a request whose history has tool calls but no tools, and one whose signed
 thinking blocks came back changed or after the system prompt, tools or earlier messages changed. Wait a minute between runs:
 a brain that failed rests for 60 seconds.
+
+## Chatbot on the free brains (Gemini and OpenRouter), with tools
+
+Checks that Gemini answers, that models the account can't use are skipped (and rest a minute), that OpenRouter's
+free models take over when Gemini is down, and that the chatbot really sets reminders and adds tasks through tools
+on these brains. Also the Tasks and Activity APIs. Needs the seeded users from the Gmail section (no-cal-token,
+mail-test-token) and the fake Gmail.
+
+```bash
+cd apps/web && pnpm build
+node scripts/fake-ai.mjs 4466 &
+node scripts/fake-gmail.mjs 4477 &
+DATABASE_URL=postgresql://postgres@127.0.0.1:5433/aidra_test BETTER_AUTH_SECRET=local-only-secret-1234567890 \
+  BETTER_AUTH_URL=http://localhost:3124 PORT=3124 GEMINI_API_KEY=fake OPENROUTER_API_KEY=fake \
+  AIDRA_TEST_AI_URL=http://localhost:4466 AIDRA_TEST_GMAIL_API=http://localhost:4477 AIDRA_TEST_GMAIL_TOKEN=test-gmail-token \
+  pnpm start &
+node scripts/chatbot-e2e.mjs
+```
+
+Start the app fresh for each run: a model that failed rests for a minute, so a second run straight after starts on
+the next one. The fake AI only calls a tool it was offered, as a real model does, and answers the background jobs
+(mail sorting, summaries, promises) on every endpoint, so these tests also cover Gemini and OpenRouter doing them.

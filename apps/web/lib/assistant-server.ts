@@ -666,10 +666,10 @@ export class NoBrainAvailable extends Error {
 
 /**
  * A one-off Claude request for a background job (e.g. "triage": sorting mail),
- * on the model chosen for that job in packages/core/src/models.ts. Uses the
- * Claude shifts only (direct, then the Gateway), with no thinking and low effort, and
- * records the cost under the job's name. Throws NoBrainAvailable when no
- * Claude brain answers (or none is connected), so the caller can fall back.
+ * on the model chosen for that job in packages/core/src/models.ts. Claude
+ * first (direct, then the Gateway; no thinking, low effort), then the free
+ * brains (Gemini, OpenRouter's free models). Records the cost under the job's
+ * name. Throws NoBrainAvailable when nothing answers, so the caller can fall back.
  */
 export async function askClaudeOnce(req: {
   userId: string;
@@ -708,6 +708,31 @@ export async function askClaudeOnce(req: {
       return reply.content.map((b) => (b.type === "text" ? b.text : "")).join("");
     } catch (error) {
       if (error instanceof NoBrainAvailable) throw error;
+      health[brain.id] = Date.now();
+      console.error(`AI shift "${brain.label}" failed for ${req.job}:`, error instanceof Error ? error.message : error);
+    }
+  }
+  // Without Claude, the free brains (Gemini, then OpenRouter's free models) do the job.
+  const free = shiftOrder(shifts(), health, Date.now()).filter(rotatesModels);
+  for (const brain of free) {
+    try {
+      const run = runChatCompletions(brain, {
+        system: req.system,
+        messages: [{ role: "user", content: req.user }],
+        maxTokens: req.maxTokens ?? 2000,
+      });
+      let text = "";
+      for (;;) {
+        const step = await run.next();
+        if (step.done) {
+          await recordUsage(req.userId, step.value.model, step.value.usage, req.job).catch((e) => console.error("Could not record AI usage:", e));
+          break;
+        }
+        text += step.value;
+      }
+      delete health[brain.id];
+      if (text.trim()) return text;
+    } catch (error) {
       health[brain.id] = Date.now();
       console.error(`AI shift "${brain.label}" failed for ${req.job}:`, error instanceof Error ? error.message : error);
     }

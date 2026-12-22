@@ -41,7 +41,7 @@
   border: none;
   border-radius: 23px;
   background: var(--evergreen);
-  color: #ffffff;
+  color: var(--on-accent);
   font-size: 15px;
   font-weight: 600;
 }
@@ -57,7 +57,7 @@
 .error {
   margin: 0;
   font-size: 14px;
-  color: #b42318;
+  color: var(--danger);
 }
 
 .small {

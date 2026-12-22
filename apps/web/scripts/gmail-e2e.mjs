@@ -97,10 +97,10 @@ check(
   leftToModel.filter((x) => x === "model").length === 1 && leftToModel.filter((x) => x === "fallback").length === 4,
   leftToModel.join(","),
 );
-await aiMode({ claude: "down", triage: "ok" });
+await aiMode({ claude: "down", gemini: "down", openrouter: "down", triage: "ok" });
 r = await sorted();
 check("with the AI down, sorting still works", r.status === 200 && r.body.threads.every((x) => x.source !== "model"), String(r.status));
-await aiMode({ claude: "ok", triage: "ok" });
+await aiMode({ claude: "ok", gemini: "ok", openrouter: "ok", triage: "ok" });
 
 // 4. Rate limits are not "not connected"
 for (const rateLimit of ["403", "429"]) {

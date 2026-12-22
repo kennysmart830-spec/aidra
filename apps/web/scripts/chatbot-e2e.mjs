@@ -64,6 +64,26 @@ check("…and finds it again", reply.includes("Send the Q1 deck"), reply.slice(0
 reply = await say(tool("create_reminder", { title: "Late", at: "2020-01-01T10:00" }));
 check("a bad request comes back as a plain reason, nothing set", reply.includes("already passed"), reply.slice(0, 160));
 
+// 3b. The Tasks screen's API and Activity
+const api = (path, init = {}) => fetch(base + path, { ...init, headers: { "content-type": "application/json", authorization: `Bearer ${token}` } });
+let res = await api("/api/tasks", { method: "POST", body: JSON.stringify({ title: "Bad date", due: "2027-02-30" }) });
+check("a task with an impossible due day is refused", res.status === 400);
+res = await api("/api/tasks", { method: "POST", body: JSON.stringify({ title: "Water the plants" }) });
+const added = (await res.json()).task;
+check("the Tasks screen adds a task", res.status === 201 && added?.title === "Water the plants");
+res = await api(`/api/tasks/${added.id}`, { method: "POST", body: JSON.stringify({ action: "done" }) });
+const open = (await (await api("/api/tasks")).json()).tasks;
+check("…and marks it done", res.ok && !open.some((t) => t.id === added.id) && open.some((t) => t.title === "Send the Q1 deck"));
+res = await api(`/api/tasks/${added.id}`, { method: "POST", body: JSON.stringify({ action: "done" }) });
+check("…only once", res.status === 404);
+res = await api("/api/reminders", { method: "POST", body: JSON.stringify({ title: "Stand-up", at: `${tomorrow}T08:15` }) });
+const standUp = (await res.json()).reminder;
+const londonTime = standUp && new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", hour: "2-digit", minute: "2-digit" }).format(new Date(standUp.remindAt));
+check("a reminder time from the screen is in the user's own time zone", res.status === 201 && londonTime === "08:15", londonTime);
+const activity = (await (await api("/api/activity")).json()).activity;
+check("Activity lists what the chatbot did", activity.some((a) => a.summary.startsWith("Reminder set: Call the bank") && a.kind === "did") && activity.some((a) => a.summary.startsWith("Task added: Send the Q1 deck")), JSON.stringify(activity.map((a) => a.summary)));
+check("…but not what the user did themselves", !activity.some((a) => a.summary.includes("Water the plants") || a.summary.includes("Stand-up")));
+
 // 4. Mail tools when Gmail is connected
 await say("Hello", mailToken);
 log = await calls();

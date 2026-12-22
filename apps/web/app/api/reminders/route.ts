@@ -1,10 +1,12 @@
-import { parseRepeat } from "@aidra/core";
+import { parseReminderInput, parseRepeat } from "@aidra/core";
+import { eq } from "drizzle-orm";
+import { db, schema } from "@/lib/db";
 import { createReminder, listReminders } from "@/lib/reminders-server";
 import { requireSession } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
-/** GET /api/reminders: open reminders, soonest first, with when each will reach the user (groundwork; no screen yet). */
+/** GET /api/reminders: open reminders, soonest first, with when each will reach the user (the Tasks screen and the assistant). */
 export async function GET() {
   const { session, response } = await requireSession();
   if (response) return response;
@@ -12,13 +14,20 @@ export async function GET() {
 }
 
 /**
- * POST /api/reminders: { title, remindAt?: ISO time, repeat?: rule, urgent?: boolean }.
+ * POST /api/reminders: { title, remindAt?: ISO time, at?: local "YYYY-MM-DDTHH:mm", repeat?: rule, urgent?: boolean }.
  * Give remindAt or repeat. The repeat rule is the `Repeat` type in packages/core/src/tasks.ts.
  */
 export async function POST(request: Request) {
   const { session, response } = await requireSession();
   if (response) return response;
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+  // { title, at: "YYYY-MM-DDTHH:mm" in the user's own time zone } (or with repeat), as the Tasks screen and the assistant send it.
+  if (body && typeof body.at === "string") {
+    const [me] = await db.select({ timeZone: schema.users.timeZone }).from(schema.users).where(eq(schema.users.id, session.user.id));
+    const req = parseReminderInput(body, me?.timeZone ?? "UTC", new Date());
+    if (!req.ok) return Response.json({ error: req.error }, { status: 400 });
+    return Response.json({ reminder: await createReminder(session.user.id, { title: req.title, remindAt: req.at!, urgent: req.urgent }) }, { status: 201 });
+  }
   const title = typeof body?.title === "string" ? body.title.trim().replace(/\s+/g, " ") : "";
   if (!title || title.length > 200) return Response.json({ error: "A title of up to 200 characters is needed." }, { status: 400 });
   if (body?.urgent !== undefined && typeof body.urgent !== "boolean") return Response.json({ error: "urgent must be true or false." }, { status: 400 });

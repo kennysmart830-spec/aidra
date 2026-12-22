@@ -1,6 +1,7 @@
 import "server-only";
 import { clockTime, dayPhrase, isAssistantTool, parseReminderInput, parseSnoozeInput, parseTaskInput } from "@aidra/core";
 import type { ToolRun } from "./calendar-tools-server";
+import { logActivity } from "./activity-server";
 import { GmailApiError, GmailNotConnected } from "./gmail";
 import { sortedInbox } from "./mail-triage-server";
 import { suggestTasksFromPromises } from "./promises-server";
@@ -24,6 +25,13 @@ export async function runAssistantTool(
   now = new Date(),
 ): Promise<ToolRun> {
   if (!isAssistantTool(name)) return problem(`Unknown tool ${name}.`);
+  const run = await runTool(userId, timeZone, name, input, now);
+  // What Aidra changed goes in Activity.
+  if (run.acted) await logActivity(userId, name, run.acted).catch((e) => console.error("Could not log activity:", e));
+  return run;
+}
+
+async function runTool(userId: string, timeZone: string, name: string, input: Record<string, unknown>, now: Date): Promise<ToolRun> {
   const when = (d: Date) => `${clockTime(d, timeZone)} ${dayPhrase(d, timeZone, now)}`;
   try {
     switch (name) {

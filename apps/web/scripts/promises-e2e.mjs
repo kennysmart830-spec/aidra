@@ -100,10 +100,10 @@ await aiMode({ extract: "ok" });
 // 7. With the AI down: nothing is guessed, nothing is lost
 threads = [...threads, { id: "t9", messages: [sent("s9", "Ada <ada@example.com>", "I'll print the agenda tomorrow.", 1)] }];
 await seed();
-await aiMode({ claude: "down" });
+await aiMode({ claude: "down", gemini: "down", openrouter: "down" });
 r = await scan();
 check("with the AI down, no card and the message waits", r.status === 200 && r.body.leftForLater === 1 && r.body.suggested.length === 0, JSON.stringify(r.body));
-await aiMode({ claude: "ok" });
+await aiMode({ claude: "ok", gemini: "ok", openrouter: "ok" });
 
 // 8. Read-only
 const gmailLog = await (await fetch(fakeGmail + "/__log")).json();
