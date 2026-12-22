@@ -102,7 +102,7 @@ const mailConversation = crypto.randomUUID();
 const mailUser = "55555555-5555-4555-8555-555555555555";
 const addMessage = (data) =>
   execFileSync("psql", [
-    "-q", "-h", "127.0.0.1", "-p", "5433", "-U", "postgres", "-d", "aidra_test", "-c",
+    process.env.DATABASE_URL ?? "postgresql://postgres@127.0.0.1:5433/aidra_test", "-q", "-c",
     // The same numbering the app uses (users.sync_seq).
     `with next as (update users set sync_seq = sync_seq + 1 where id = '${mailUser}' returning sync_seq)
      insert into sync_events (user_id, seq, entity, entity_id, op, data)

@@ -84,7 +84,10 @@ export const OPENROUTER_MODELS = [
 ] as const;
 
 const listFrom = (value: string | undefined, fallback: readonly string[]) => {
-  const list = (value ?? "").split(",").map((m) => m.trim()).filter(Boolean);
+  const list = (value ?? "")
+    .split(",")
+    .map((m) => m.trim())
+    .filter(Boolean);
   return list.length > 0 ? list : [...fallback];
 };
 
@@ -107,13 +110,17 @@ export function gatewayModelId(model: string): string {
  * The shifts, strongest first, for the keys that are set. An empty list means
  * no AI is connected and Aidra gives demo replies.
  */
-export function brainShifts(
-  env: Record<string, string | undefined>,
-  mainModel: string,
-): Brain[] {
+export function brainShifts(env: Record<string, string | undefined>, mainModel: string): Brain[] {
   const shifts: Brain[] = [];
   if (env.ANTHROPIC_API_KEY) {
-    shifts.push({ id: "anthropic", kind: "anthropic", label: "Claude (Anthropic)", model: mainModel, backups: [], trainsOnData: false });
+    shifts.push({
+      id: "anthropic",
+      kind: "anthropic",
+      label: "Claude (Anthropic)",
+      model: mainModel,
+      backups: [],
+      trainsOnData: false,
+    });
   }
   // On Vercel (VERCEL=1) the deployment's own sign-in token also opens the Gateway.
   if (env.AI_GATEWAY_API_KEY || env.VERCEL) {
@@ -128,19 +135,40 @@ export function brainShifts(
   }
   if (env.GEMINI_API_KEY) {
     const [first, ...rest] = listFrom(env.AIDRA_GEMINI_MODELS, GEMINI_MODELS);
-        // Gemini's free tier may train on what it's sent; a key with billing on (AIDRA_GEMINI_PAID=1) doesn't.
-    shifts.push({ id: "gemini", kind: "gemini", label: "Google Gemini", model: first!, backups: rest, trainsOnData: env.AIDRA_GEMINI_PAID !== "1" });
+    // Gemini's free tier may train on what it's sent; a key with billing on (AIDRA_GEMINI_PAID=1) doesn't.
+    shifts.push({
+      id: "gemini",
+      kind: "gemini",
+      label: "Google Gemini",
+      model: first!,
+      backups: rest,
+      trainsOnData: env.AIDRA_GEMINI_PAID !== "1",
+    });
   }
   if (env.AI_GATEWAY_API_KEY || env.VERCEL) {
     const [first, ...rest] = GATEWAY_BACKUP_MODELS;
-    shifts.push({ id: "gateway-backup", kind: "gateway-backup", label: "Backup models (AI Gateway)", model: first, backups: rest, trainsOnData: false });
+    shifts.push({
+      id: "gateway-backup",
+      kind: "gateway-backup",
+      label: "Backup models (AI Gateway)",
+      model: first,
+      backups: rest,
+      trainsOnData: false,
+    });
   }
   if (env.OPENROUTER_API_KEY) {
     const [first, ...rest] = listFrom(env.AIDRA_OPENROUTER_MODELS, OPENROUTER_MODELS);
-        // Free models may train on what they're sent. AIDRA_OPENROUTER_PRIVATE=1 says the owner uses paid models with
+    // Free models may train on what they're sent. AIDRA_OPENROUTER_PRIVATE=1 says the owner uses paid models with
     // training turned off in OpenRouter's privacy settings.
     const isPrivate = env.AIDRA_OPENROUTER_PRIVATE === "1";
-    shifts.push({ id: "openrouter", kind: "openrouter", label: isPrivate ? "OpenRouter" : "OpenRouter (free models)", model: first!, backups: rest, trainsOnData: !isPrivate });
+    shifts.push({
+      id: "openrouter",
+      kind: "openrouter",
+      label: isPrivate ? "OpenRouter" : "OpenRouter (free models)",
+      model: first!,
+      backups: rest,
+      trainsOnData: !isPrivate,
+    });
   }
   return shifts;
 }
@@ -154,23 +182,36 @@ export const MISSING_MODEL_REST_MS = 24 * 60 * 60_000;
 export type BrainHealth = Record<string, number | undefined>;
 
 /**
- * How long to rest after a failure, from the service's HTTP status:
- * 400/403/404 on one model means that model is missing or not on the account
- * (a day); OpenRouter's 429 means the account's free daily allowance is used
+ * How long to rest after a failure, from the service's answer: a model that
+ * is missing or not on the account (404, or 400/403 saying so) rests a day; OpenRouter's 429 means the account's free daily allowance is used
  * up, so the whole shift rests until it resets (`resetAt`, else midnight UTC);
  * anything else, a minute.
  */
+/** The service's words for "this model doesn't exist, or this account can't use it". */
+const MODEL_MISSING =
+  /model[^.]{0,60}(not found|not exist|does not exist|isn't available|not available|not supported|unsupported|not allowed|no access|not enabled|permission)|(not found|unknown|invalid|no such)[^.]{0,20}model|does not have access/i;
+
 export function restUntil(
-  failure: { status?: number; kind: BrainKind; resetAt?: number; scope: "model" | "shift" },
+  failure: { status?: number; kind: BrainKind; resetAt?: number; scope: "model" | "shift"; detail?: string },
   now: number,
 ): { until: number; wholeShift: boolean } {
   const { status, kind, scope } = failure;
   if (kind === "openrouter" && status === 429) {
-    const midnight = Date.UTC(new Date(now).getUTCFullYear(), new Date(now).getUTCMonth(), new Date(now).getUTCDate() + 1);
-    const reset = failure.resetAt && failure.resetAt > now && failure.resetAt - now <= 25 * 60 * 60_000 ? failure.resetAt : midnight;
+    const midnight = Date.UTC(
+      new Date(now).getUTCFullYear(),
+      new Date(now).getUTCMonth(),
+      new Date(now).getUTCDate() + 1,
+    );
+    const reset =
+      failure.resetAt && failure.resetAt > now && failure.resetAt - now <= 25 * 60 * 60_000
+        ? failure.resetAt
+        : midnight;
     return { until: reset, wholeShift: true };
   }
-  if (scope === "model" && (status === 400 || status === 403 || status === 404)) return { until: now + MISSING_MODEL_REST_MS, wholeShift: false };
+  // 404, or a 400/403 that says the model is missing or not allowed. Any other 400 is about the request
+  // (a long chat, a detail of the tools), so the model only rests a minute.
+  const missing = status === 404 || ((status === 400 || status === 403) && MODEL_MISSING.test(failure.detail ?? ""));
+  if (scope === "model" && missing) return { until: now + MISSING_MODEL_REST_MS, wholeShift: false };
   return { until: now + REST_MS, wholeShift: false };
 }
 

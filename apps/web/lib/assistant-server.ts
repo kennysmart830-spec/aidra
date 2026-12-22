@@ -469,7 +469,7 @@ async function* runChatCompletions(brain: Brain, input: BrainInput): AsyncGenera
       }
     } catch (error) {
       const http = error instanceof BrainHttpError ? error : null;
-      const r = restUntil({ kind: brain.kind, scope: "model", ...(http ? { status: http.status, resetAt: http.resetAt } : {}) }, Date.now());
+      const r = restUntil({ kind: brain.kind, scope: "model", ...(http ? { status: http.status, resetAt: http.resetAt, detail: http.detail } : {}) }, Date.now());
       if (r.wholeShift) {
         // OpenRouter's free allowance is per account: every model is out until it resets.
         rest(brain.id, r.until);
@@ -487,7 +487,7 @@ async function* runChatCompletions(brain: Brain, input: BrainInput): AsyncGenera
 class BrainHttpError extends Error {
   constructor(
     readonly status: number,
-    detail: string,
+    readonly detail: string,
     /** When the service's allowance resets (OpenRouter's X-RateLimit-Reset), in milliseconds. */
     readonly resetAt?: number,
   ) {
@@ -620,6 +620,12 @@ export async function* streamReply(req: ReplyRequest): AsyncGenerator<string> {
   const acted: string[] = [];
   /** True once a calendar or mail tool ran: what was said may hold private content. */
   let usedPrivateData = false;
+  /** An earlier reply in this conversation used the mail or calendar: a brain that sees it writes from private data. */
+  const historyPrivate = req.history.some((m) => m.private);
+  const markPrivate = () => {
+    usedPrivateData = true;
+    if (req.outcome) req.outcome.usedPrivateData = true;
+  };
   const toolsFor = (privateData: boolean): BrainInput["tools"] => {
     const definitions = [
       ...(privateData && calendar ? CALENDAR_TOOLS : []),
@@ -656,7 +662,8 @@ export async function* streamReply(req: ReplyRequest): AsyncGenerator<string> {
   let said = "";
   for (const brain of order) {
     const continuing = said.length > 0;
-    // A reply that read the user's mail or calendar is never handed to a brain that may train on it.
+    // A reply that read the user's mail or calendar (by a tool, or from private history) is never handed to a
+    // brain that may train on it.
     if (usedPrivateData && brain.trainsOnData) continue;
     const system = brain.trainsOnData ? publicSystem : privateSystem;
     const input: BrainInput = {
@@ -672,6 +679,9 @@ export async function* streamReply(req: ReplyRequest): AsyncGenerator<string> {
       let result: BrainResult;
       for (;;) {
         const step = await run.next();
+        // A brain that saw private history writes from private data: its reply is private, and is never handed
+        // to a brain that may train on it.
+        if (historyPrivate && !brain.trainsOnData) markPrivate();
         if (step.done) {
           result = step.value;
           break;

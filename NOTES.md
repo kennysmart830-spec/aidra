@@ -2,7 +2,46 @@
 
 Read this first. Update it at the end of every session (see "Handoff rule" in `CLAUDE.md`).
 
-## Latest: everything merged and live (22 December 2026, evening)
+## Latest: "make Aidra functional" (22 December 2026, night)
+
+- **Branch:** `aidra-functional` (from main d869e16). Reviewed by Claude Duet in rounds; goes to main and live
+  only once Duet's review comes back clean (owner's rule).
+- **Built:** Gemini and OpenRouter free-model brains in rotation, with a tool loop (chat-completions function
+  calling, Gemini 3 thought signatures); reminder, task and mail tools on every brain; privacy split (brains that
+  may train never see Gmail or Calendar content, nor replies built on it); rests (a day for a missing model,
+  OpenRouter until its daily cap resets); Inbox, Tasks, Activity screens; `AppShell` with the chat on every page;
+  phone layout (tab bar, fixed chat box and mic); light/dark mode; 24-hour sessions; honest note when free AI is
+  connected; plan (12 approved ideas, companies as Phase 2, 8 new ideas), `docs/PRICING.md` and
+  `scripts/pricing.py`; checklist items tagged **Built** for the owner to tick; "Built screens" board on the canvas.
+- **Duet round 2 fixes (done, in review):** replies written from private history are marked private and never
+  handed to a training brain; a 400/403 rests a model for a day only if it says the model is missing; e2e reads
+  the database from `DATABASE_URL`; prettier on brains.ts.
+- **Next step:** after Duet says clean: merge to main, check the Vercel deploy and `/api/brain`, then start the
+  approved ideas, beginning with Phase 2 "Aidra for companies" (design on the canvas first) and the MVP items
+  that need no money (24-hour Undo, decision log, trust dial, allowances and usage meter, alarms offer).
+- **Waiting on the owner:** keys (below); a decision between Gateway card / Gemini billing / free keys; prices;
+  ideas 13–20; Gmail access on the consent screen; Expo token.
+- **Commands:** `pnpm typecheck && pnpm test && pnpm --filter @aidra/web build`; e2e suites in `docs/TESTING.md`
+  (new: `scripts/chatbot-e2e.mjs`, start the app fresh for each run).
+
+### How the owner adds the free AI keys (step by step)
+
+Never paste keys into a chat. They go only into Vercel.
+
+1. **Gemini key** (free, no card): open https://aistudio.google.com and sign in with Google. Click **Get API key**
+   (left menu), then **Create API key**, choose any project (or "Create a new project"), and click **Copy**.
+2. **OpenRouter key** (free models, no card): open https://openrouter.ai, sign in, click your picture (top right),
+   **Keys**, then **Create Key**; name it "Aidra"; leave the credit limit empty; click **Create** and **Copy**
+   (it is shown once).
+3. **Put them in Vercel**: open https://vercel.com, open the **aidra** project, **Settings**, **Environment
+   Variables**. Click **Add New**: Key `GEMINI_API_KEY`, Value: paste the Gemini key; tick **Production** (and
+   Preview); mark it **Sensitive**; **Save**. Again for `OPENROUTER_API_KEY` with the OpenRouter key.
+4. **Redeploy**: **Deployments** tab, the top deployment's **⋯** menu, **Redeploy**. Keys only take effect on a
+   new deployment.
+5. **Check**: open https://aidra-one.vercel.app/api/brain. It should list "Google Gemini" and "OpenRouter (free
+   models)" with "tool call worked". Then ask Aidra "Remind me to call Mum tomorrow at 9".
+
+## Earlier: everything merged and live (22 December 2026, evening)
 
 - **Merged into `main`** with the owner's OK ("Merge everything", given in the Duet chat), in order:
   #1 calendar actions (`eb1b74d`), #2 Inbox groundwork (`a1f81f3`), #3 tasks and reminders (`5b37d40`),
