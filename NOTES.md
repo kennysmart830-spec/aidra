@@ -12,7 +12,7 @@ Read this first. Update it at the end of every session (see "Handoff rule" in `C
 
 ### What was done
 
-- `packages/core/src/mail.ts` (18 tests in `mail.test.ts`): mail types; the four buckets (Act now, Reply,
+- `packages/core/src/mail.ts` (23 tests in `mail.test.ts`): mail types; the four buckets (Act now, Reply,
   Waiting on, Read later); the free rules (newsletters, mailing lists, marketing and no-reply senders go to Read
   later, unless the subject looks urgent: security, payments, deadlines; threads you wrote last go to Waiting
   on, `chaseDue` after 3 days); the prompt for Claude Haiku (email text treated as data, angle brackets
@@ -28,7 +28,23 @@ Read this first. Update it at the end of every session (see "Handoff rule" in `C
 - `apps/web/lib/mail-triage-server.ts` and `GET /api/mail/sorted`: the sorted recent inbox. Not used by any
   screen; answers 409 "not connected" for everyone until Gmail access exists. Sign-in scopes are unchanged.
 - Tests: `scripts/fake-gmail.mjs` (refuses anything but reads, logs every request), the fake AI answers sorting
-  requests (modes "bad" and "partial" too), `scripts/gmail-e2e.mjs` 18 checks. `ai_usage` rows checked by hand.
+  requests (modes "bad" and "partial" too), `scripts/gmail-e2e.mjs` 25 checks. `ai_usage` rows checked by hand.
+
+### Review fixes (Duet's review of ca5d0fe and ce4948e)
+
+1. The user's addresses are the Aidra sign-in email and the connected Gmail address (`gmailAddress()`, from
+   Gmail's profile), so "you wrote last" and "written to you" work when they differ. e2e cases added.
+2. Gmail's Updates and Forums tabs no longer count as bulk by label alone (flight, bank and delivery notices
+   land in Updates). Promotions and Social still do.
+3. The urgent check (`looksUrgent`) reads the preview as well as the subject, with more words (payment,
+   invoice, due, deadline, locked, suspended, disabled, unusual, one-time, OTP, reset, 2FA, breach, refund,
+   cancelled/canceled, delayed).
+4. Fallback: machine mail held back because it looked urgent goes to Act now; the rest keeps Reply / Read later.
+5. "You wrote last" doesn't apply to a note to yourself (only you as recipient, or no recipient): the model
+   decides those.
+6. Gmail rate limits (403 rateLimitExceeded / userRateLimitExceeded, or 429) are a `GmailApiError` with
+   `rateLimited`; the route answers 503 `gmail_busy` with Retry-After, never "not connected".
+7. The prompt gives the current time and message times in the user's time zone.
 
 ### Where it stopped, and the exact next step
 
@@ -43,7 +59,7 @@ Read this first. Update it at the end of every session (see "Handoff rule" in `C
 - Not tried against real Gmail or the real Claude (no Gmail access yet; the AI Gateway needs a card).
 - `getThread(..., { body: true })` (plain-text bodies) has no test yet; nothing uses it.
 - Sorting is redone (and paid for) on every call of `/api/mail/sorted`; fine while no screen calls it, but
-  results must be stored before the Inbox screen goes live.
+  results **must be stored before the Inbox screen goes live** (agreed with Duet).
 - Structured outputs (`output_config.format`) would make Haiku's JSON even more reliable; not used because it
   isn't confirmed through the AI Gateway. The strict reader and fallback cover bad answers.
 
@@ -51,12 +67,12 @@ Read this first. Update it at the end of every session (see "Handoff rule" in `C
 
 ```bash
 pnpm install
-pnpm typecheck && pnpm test && pnpm --filter @aidra/web build   # 88 tests
+pnpm typecheck && pnpm test && pnpm --filter @aidra/web build   # 93 tests
 ```
 
 End-to-end tests (local PostgreSQL on port 5433 with migrations 0000–0004, fake Google, fake Gmail and fake AI):
 see `docs/TESTING.md` — `api-e2e.mjs` 25 (demo mode), `calendar-e2e.mjs` 31, `assistant-calendar-e2e.mjs` 21,
-`brain-e2e.mjs` 10, `gmail-e2e.mjs` 18. All passed on this branch on 22 December.
+`brain-e2e.mjs` 10, `gmail-e2e.mjs` 25. All passed on this branch on 22 December.
 
 ## Earlier session: review and fixes of the Duet calendar branch
 
