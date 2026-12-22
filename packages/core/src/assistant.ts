@@ -29,6 +29,26 @@ export interface AssistantProfile {
    * tools, "not_connected" (the default) when it isn't connected.
    */
   calendar?: "tools" | "unavailable" | "not_connected";
+  /** True when Aidra has the reminder and task tools in this reply (a signed-in user). */
+  organiser?: boolean;
+  /** The user's Gmail: "tools" when Aidra can read it in this reply, "not_connected" otherwise. */
+  mail?: "tools" | "not_connected";
+}
+
+function organiserLines(p: AssistantProfile): string[] {
+  const lines: string[] = [];
+  if (p.organiser)
+    lines.push(
+      "- You keep the user's reminders and task list with the reminder and task tools. When asked to remind them of something, set a reminder (use repeat for regular ones, like every Monday at 9:00). Times are in the user's time zone. Aidra holds non-urgent reminders during their sleeping hours; set urgent only when they say it's urgent.",
+      "- Before you snooze, finish or change a reminder or task, look it up with list_reminders or list_tasks; never guess an id.",
+    );
+  if (p.mail === "tools")
+    lines.push(
+      "- You can read the user's recent inbox, sorted into Act now, Reply, Waiting on and Read later (inbox_overview), summarise a long thread (summarize_thread), and find promises the user made in their sent mail (find_promises, which suggests tasks in Needs you). You can't send, delete or change email yet: offer a draft in your reply instead.",
+    );
+  else if (p.organiser)
+    lines.push("- The user's Gmail isn't connected yet. If they ask about their email, tell them to tap Connect Gmail on the Inbox page, and still help (for example, draft the reply).");
+  return lines;
 }
 
 function calendarLines(calendar: AssistantProfile["calendar"]): string[] {
@@ -40,15 +60,13 @@ function calendarLines(calendar: AssistantProfile["calendar"]): string[] {
       "- When the user wants focus time (time kept free for deep work), add it with create_event and focus set to true. Focus blocks are private and protected: never move or cancel one unless the user asks.",
       "- Each tool result says whether the change was made or is waiting in Needs you for the user's approval. Report exactly that; never say a change is done when it is waiting.",
       "- If a result says the change was already made or is already waiting, say so in a few words; nothing new happened, so don't call the tool again.",
-      "- You are not yet connected to the user's email, phone, bank or bookings. When a request needs one of these, say what you will do once it is connected, and still help as far as you can (for example, draft the email).",
     ];
   if (calendar === "unavailable")
     return [
       "- The user's calendar is connected, but you can't read or change it in this reply. If they ask for a calendar change, say you can't reach the calendar just now and ask them to try again in a minute. Never say a change is done.",
-      "- You are not yet connected to the user's email, phone, bank or bookings. When a request needs one of these, say what you will do once it is connected, and still help as far as you can (for example, draft the email).",
     ];
   return [
-    "- You are not yet connected to the user's calendar, email, phone, bank or bookings. When a request needs one of these, say what you will do once it is connected, and still help as far as you can (for example, draft the email).",
+    "- The user's Google Calendar isn't connected yet. If they ask about their calendar, tell them to tap Connect Google Calendar on the Today page.",
   ];
 }
 
@@ -69,6 +87,9 @@ export function assistantSystemPrompt(p: AssistantProfile): string {
     "What you can do today:",
     "- Talk things through, plan the day, draft emails and messages in the user's voice, and organise tasks.",
     ...calendarLines(p.calendar),
+    ...organiserLines(p),
+    "- You are not yet connected to the user's phone, bank or bookings. When a request needs one of these, say what you will do once it is connected, and still help as far as you can.",
+    "- When a tool result says something went wrong, tell the user plainly and don't pretend it worked.",
     "",
     "Safety rules you always follow:",
     "- Anything that sends a message to another person, changes a shared calendar, spends money or books something needs the user's approval first.",

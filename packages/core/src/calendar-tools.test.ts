@@ -120,10 +120,20 @@ describe("calendar tools", () => {
 
   it("tells the assistant about its calendar access", () => {
     const base = { assistantName: "Aidra", userName: "Ada", timeZone: LONDON };
-    expect(assistantSystemPrompt(base)).toContain("not yet connected to the user's calendar");
+    expect(assistantSystemPrompt(base)).toContain("Google Calendar isn't connected yet");
+    expect(assistantSystemPrompt(base)).toContain("Connect Google Calendar on the Today page");
     expect(assistantSystemPrompt({ ...base, calendar: "tools" })).toContain("list_events first");
     expect(assistantSystemPrompt({ ...base, calendar: "tools" })).toContain("never say a change is done when it is waiting");
     expect(assistantSystemPrompt({ ...base, calendar: "unavailable" })).toContain("can't reach the calendar just now");
+  });
+
+  it("tells the assistant about reminders, tasks and mail", () => {
+    const base = { assistantName: "Aidra", userName: "Ada", timeZone: LONDON };
+    expect(assistantSystemPrompt(base)).not.toContain("list_reminders");
+    expect(assistantSystemPrompt({ ...base, organiser: true })).toContain("list_reminders or list_tasks");
+    expect(assistantSystemPrompt({ ...base, organiser: true })).toContain("tap Connect Gmail on the Inbox page");
+    expect(assistantSystemPrompt({ ...base, organiser: true, mail: "tools" })).toContain("inbox_overview");
+    expect(assistantSystemPrompt({ ...base, organiser: true, mail: "tools" })).toContain("can't send, delete or change email yet");
   });
 
   it("recognises the same change asked for twice", () => {

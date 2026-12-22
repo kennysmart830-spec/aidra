@@ -14,7 +14,8 @@ export type BrainKind =
   | "anthropic" // Claude, directly with an Anthropic API key
   | "gateway-claude" // Claude through the Vercel AI Gateway (Anthropic Messages API)
   | "gateway-backup" // other companies' models through the Vercel AI Gateway
-  | "openrouter"; // models through OpenRouter, with an OpenRouter key
+  | "gemini" // Google Gemini, with a Gemini API key (free tier available)
+  | "openrouter"; // models through OpenRouter, with an OpenRouter key (free models available)
 
 export interface Brain {
   id: string;
@@ -23,9 +24,30 @@ export interface Brain {
   label: string;
   /** The first model asked. */
   model: string;
-  /** Further models the service itself tries, in order, if the first is down. */
+  /**
+   * Further models, in order, if the first is down. The AI Gateway tries them
+   * itself; for Gemini and OpenRouter, Aidra rotates through them (the next
+   * model answers at once when one fails or isn't available on the account).
+   */
   backups: string[];
 }
+
+/** True for brains whose models Aidra rotates through itself, one request per model. */
+export const rotatesModels = (b: Brain) => b.kind === "gemini" || b.kind === "openrouter";
+
+/**
+ * Gemini models, strongest first. Any the account can't use (not on the free
+ * tier, or retired) fail at once and the next answers. Change the list with
+ * AIDRA_GEMINI_MODELS (comma-separated) without a code change.
+ */
+export const GEMINI_MODELS = [
+  "gemini-3.5-flash",
+  "gemini-3-flash",
+  "gemini-2.5-flash",
+  "gemini-3.5-flash-lite",
+  "gemini-3.1-flash-lite",
+  "gemini-2.5-flash-lite",
+] as const;
 
 /**
  * Backup models through the AI Gateway, after Claude Sonnet 5.5. All cost the
@@ -40,12 +62,24 @@ export const GATEWAY_BACKUP_MODELS = [
   "anthropic/claude-haiku-5.5",
 ] as const;
 
-/** OpenRouter model names for the same line-up (OpenRouter tries them in order). */
+/**
+ * OpenRouter's free models (no cost to the account), strongest first; Aidra
+ * rotates through them. Change the list with AIDRA_OPENROUTER_MODELS
+ * (comma-separated), e.g. to put paid models first once there is credit.
+ */
 export const OPENROUTER_MODELS = [
-  "anthropic/claude-sonnet-5.5",
-  "openai/gpt-5.6-terra",
-  "google/gemini-3.5-flash",
+  "deepseek/deepseek-chat-v3.1:free",
+  "qwen/qwen3-235b-a22b:free",
+  "meta-llama/llama-3.3-70b-instruct:free",
+  "google/gemma-3-27b-it:free",
+  "mistralai/mistral-small-3.2-24b-instruct:free",
+  "openai/gpt-oss-20b:free",
 ] as const;
+
+const listFrom = (value: string | undefined, fallback: readonly string[]) => {
+  const list = (value ?? "").split(",").map((m) => m.trim()).filter(Boolean);
+  return list.length > 0 ? list : [...fallback];
+};
 
 /** US dollars per million tokens for the backup models (Gateway list prices). */
 export const BACKUP_PRICE_PER_MTOK: Readonly<Record<string, { input: number; output: number; cacheRead: number }>> = {
@@ -83,12 +117,18 @@ export function brainShifts(
       model: gatewayModelId(mainModel),
       backups: [],
     });
+  }
+  if (env.GEMINI_API_KEY) {
+    const [first, ...rest] = listFrom(env.AIDRA_GEMINI_MODELS, GEMINI_MODELS);
+    shifts.push({ id: "gemini", kind: "gemini", label: "Google Gemini", model: first!, backups: rest });
+  }
+  if (env.AI_GATEWAY_API_KEY || env.VERCEL) {
     const [first, ...rest] = GATEWAY_BACKUP_MODELS;
     shifts.push({ id: "gateway-backup", kind: "gateway-backup", label: "Backup models (AI Gateway)", model: first, backups: rest });
   }
   if (env.OPENROUTER_API_KEY) {
-    const [first, ...rest] = OPENROUTER_MODELS;
-    shifts.push({ id: "openrouter", kind: "openrouter", label: "OpenRouter", model: first, backups: rest });
+    const [first, ...rest] = listFrom(env.AIDRA_OPENROUTER_MODELS, OPENROUTER_MODELS);
+    shifts.push({ id: "openrouter", kind: "openrouter", label: "OpenRouter (free models)", model: first!, backups: rest });
   }
   return shifts;
 }

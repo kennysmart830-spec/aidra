@@ -15,7 +15,7 @@ import { createHash } from "node:crypto";
 import http from "node:http";
 
 const port = Number(process.argv[2] ?? 4466);
-let mode = { claude: "ok", backup: "ok", openrouter: "ok", triage: "ok", extract: "ok", summary: "ok" };
+let mode = { claude: "ok", backup: "ok", openrouter: "ok", gemini: "ok", triage: "ok", extract: "ok", summary: "ok", unavailable: [] };
 let log = [];
 
 const CLAUDE_REPLY = ["Your 3pm with Ada ", "is moved to Thursday ", "at 10:00, and I told her."];
@@ -164,19 +164,37 @@ http
       return res.end();
     }
 
-    const chat = url.pathname.match(/^\/(v1|openrouter)\/chat\/completions$/);
+    const chat = url.pathname.match(/^\/(v1|openrouter|gemini)\/chat\/completions$/);
     if (chat) {
-      const service = chat[1] === "v1" ? "backup" : "openrouter";
+      const service = chat[1] === "v1" ? "backup" : chat[1];
       const continuing = data.messages[0].content.includes("<reply_so_far>");
-      log.push({ service, model: data.model, models: data.models, continuing });
+      log.push({ service, model: data.model, models: data.models, continuing, tools: (data.tools ?? []).map((t) => t.function.name), toolChoice: data.tool_choice });
       if (mode[service] === "auth") return json(res, 401, { error: { message: "bad key" } });
       if (mode[service] === "down") return json(res, 503, { error: { message: "down" } });
+      // A model that isn't available on the account (e.g. not on the free tier): every model whose name is in
+      // mode.unavailable fails, so the rotation moves on.
+      if ((mode.unavailable ?? []).includes(data.model)) return json(res, 404, { error: { message: `model ${data.model} not found` } });
       sse(res);
-      const parts = data.max_tokens <= 200 ? ["ready"] : continuing ? BACKUP_REPLY : ["Here is a full answer from the backup."];
+      const chunk = (delta, extra = {}) => res.write(`data: ${JSON.stringify({ model: data.model, choices: [{ delta, ...extra }] })}\n\n`);
+      const last = data.messages[data.messages.length - 1];
+      const typed = [...data.messages].reverse().find((m) => m.role === "user");
+      // Tools, OpenAI style: "TOOL <name> <json>" in the newest user message asks for that tool (ping for the
+      // status check); after the tool result, the answer is "Tool said: <result>".
+      const ask = /TOOL (\w+) (\{.*\})/.exec(typed?.content ?? "") ?? (/ping tool/.test(typed?.content ?? "") ? [null, "ping", "{}"] : null);
+      if (data.tools && ask && last.role !== "tool" && data.tool_choice !== "none") {
+        chunk({ tool_calls: [{ index: 0, id: `call_${log.length}`, type: "function", function: { name: ask[1], arguments: "" } }] });
+        chunk({ tool_calls: [{ index: 0, function: { arguments: ask[2] } }] }, { finish_reason: "tool_calls" });
+        res.write("data: [DONE]\n\n");
+        return res.end();
+      }
+      if (last.role === "tool") log[log.length - 1].toolResult = last.content;
+      const parts =
+        last.role === "tool" ? [data.max_tokens <= 200 ? "ready" : `Tool said: ${last.content}`] : data.max_tokens <= 200 ? ["ready"] : continuing ? BACKUP_REPLY : [`Here is a full answer from ${service === "gemini" ? "Gemini" : "the backup"}.`];
       for (const text of parts) {
-        res.write(`data: ${JSON.stringify({ model: data.model, choices: [{ delta: { content: text } }] })}\n\n`);
+        chunk({ content: text });
         await wait(10);
       }
+      chunk({}, { finish_reason: "stop" });
       res.write(`data: ${JSON.stringify({ model: data.model, choices: [], usage: { prompt_tokens: 60, completion_tokens: 12 } })}\n\n`);
       res.write("data: [DONE]\n\n");
       return res.end();

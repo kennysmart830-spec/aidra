@@ -1,7 +1,11 @@
 import "server-only";
 import {
   CALENDAR_TOOLS,
+  MAIL_TOOLS,
+  REMINDER_TOOLS,
+  TASK_TOOLS,
   assistantSystemPrompt,
+  isAssistantTool,
   brainShifts,
   contextLine,
   continuationNote,
@@ -10,6 +14,7 @@ import {
   gatewayModelId,
   joinContinuation,
   modelForJob,
+  rotatesModels,
   shiftOrder,
   type AiJob,
   type Brain,
@@ -20,7 +25,9 @@ import {
 import Anthropic from "@anthropic-ai/sdk";
 import { getVercelOidcToken } from "@vercel/oidc";
 import { sql } from "drizzle-orm";
+import { runAssistantTool } from "./assistant-tools-server";
 import { hasCalendar, runCalendarTool, type ToolRun } from "./calendar-tools-server";
+import { gmailAccount } from "./gmail";
 import { db, schema } from "./db";
 
 const MAX_HISTORY = 20;
@@ -42,6 +49,7 @@ const testAi =
     : null;
 const GATEWAY_URL = testAi ?? "https://ai-gateway.vercel.sh";
 const OPENROUTER_URL = testAi ? `${testAi}/openrouter` : "https://openrouter.ai/api/v1";
+const GEMINI_URL = testAi ? `${testAi}/gemini` : "https://generativelanguage.googleapis.com/v1beta/openai";
 
 /** "shifts" when at least one AI service is connected, "demo" otherwise. */
 export type BrainMode = "shifts" | "demo";
@@ -75,7 +83,7 @@ interface BrainInput {
   system: string;
   messages: Anthropic.MessageParam[];
   maxTokens: number;
-  /** Tools this reply may use (Claude brains only), and how to run them. */
+  /** Tools this reply may use, and how to run them. */
   tools?: { definitions: readonly Anthropic.Tool[]; run(name: string, input: Record<string, unknown>): Promise<ToolRun> };
 }
 
@@ -171,81 +179,197 @@ async function* runClaude(brain: Brain, input: BrainInput): AsyncGenerator<strin
   }
 }
 
+interface ToolCallDelta {
+  index?: number;
+  id?: string;
+  function?: { name?: string; arguments?: string };
+}
+
 interface ChatChunk {
   model?: string;
-  choices?: { delta?: { content?: string | null } }[];
+  choices?: { delta?: { content?: string | null; tool_calls?: ToolCallDelta[] }; finish_reason?: string | null }[];
   usage?: { prompt_tokens?: number; completion_tokens?: number; prompt_tokens_details?: { cached_tokens?: number } };
   error?: { message?: string };
 }
 
+type ChatMessage =
+  | { role: "system" | "user"; content: string }
+  | { role: "assistant"; content: string | null; tool_calls?: { id: string; type: "function"; function: { name: string; arguments: string } }[] }
+  | { role: "tool"; tool_call_id: string; content: string };
+
+/** Where an OpenAI-compatible brain is, and its key. */
+async function chatEndpoint(brain: Brain): Promise<{ url: string; key: string }> {
+  if (brain.kind === "gateway-backup") return { url: `${GATEWAY_URL}/v1/chat/completions`, key: await gatewayToken() };
+  if (brain.kind === "gemini") return { url: `${GEMINI_URL}/chat/completions`, key: process.env.GEMINI_API_KEY as string };
+  return { url: `${OPENROUTER_URL}/chat/completions`, key: process.env.OPENROUTER_API_KEY as string };
+}
+
+/** The same tools, in the OpenAI function-calling shape that Gemini, OpenRouter and the Gateway take. */
+function chatTools(defs: readonly Anthropic.Tool[]) {
+  return defs.map((t) => ({ type: "function" as const, function: { name: t.name, description: t.description ?? "", parameters: t.input_schema } }));
+}
+
 /**
- * Other companies' models through an OpenAI-compatible service (the AI
- * Gateway or OpenRouter). The service itself tries `brain.backups` in order
- * if the first model is down.
+ * One model through an OpenAI-compatible service, with tool rounds: the model
+ * asks for tools, Aidra runs them and sends the results back, until it answers
+ * (at most MAX_TOOL_ROUNDS; then it must answer without tools).
  */
-async function* runChatCompletions(brain: Brain, input: BrainInput): AsyncGenerator<string, BrainResult> {
-  const isGateway = brain.kind === "gateway-backup";
-  const url = `${isGateway ? GATEWAY_URL + "/v1" : OPENROUTER_URL}/chat/completions`;
-  const key = isGateway ? await gatewayToken() : (process.env.OPENROUTER_API_KEY as string);
+async function* runChatModel(brain: Brain, model: string, input: BrainInput): AsyncGenerator<string, BrainResult> {
+  const { url, key } = await chatEndpoint(brain);
   const controller = new AbortController();
   const watch = quietWatch(() => controller.abort(new QuietError("No answer in time")));
+  const messages: ChatMessage[] = [
+    { role: "system", content: input.system },
+    ...input.messages.map((m) => ({ role: m.role, content: typeof m.content === "string" ? m.content : "" })),
+  ];
+  const tools = input.tools ? chatTools(input.tools.definitions) : undefined;
+  const usage: TokenUsage = { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0 };
+  let servedBy = model;
   try {
-    const response = await fetch(url, {
-      method: "POST",
-      signal: controller.signal,
-      headers: {
-        Authorization: `Bearer ${key}`,
-        "Content-Type": "application/json",
-        ...(isGateway ? {} : { "X-Title": "Aidra" }),
-      },
-      body: JSON.stringify({
-        model: brain.model,
-        models: brain.backups,
-        messages: [
-          { role: "system", content: input.system },
-          ...input.messages.map((m) => ({ role: m.role, content: typeof m.content === "string" ? m.content : "" })),
-        ],
-        max_tokens: input.maxTokens,
-        stream: true,
-        stream_options: { include_usage: true },
-        reasoning: { effort: "low" },
-      }),
-    });
-    if (!response.ok || !response.body) {
-      const detail = await response.text().catch(() => "");
-      throw new BrainHttpError(response.status, detail.slice(0, 200));
-    }
-    let model = brain.model;
-    const usage: TokenUsage = { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0 };
-    const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
-    let buffer = "";
-    for (;;) {
-      const { value, done } = await reader.read();
-      if (done) break;
-      watch.touch();
-      buffer += value;
-      const lines = buffer.split("\n");
-      buffer = lines.pop() ?? "";
-      for (const line of lines) {
-        const data = line.startsWith("data:") ? line.slice(5).trim() : "";
-        if (!data || data === "[DONE]") continue;
-        const chunk = JSON.parse(data) as ChatChunk;
-        if (chunk.error) throw new Error(chunk.error.message ?? "The AI service reported an error");
-        if (chunk.model) model = chunk.model;
-        const text = chunk.choices?.[0]?.delta?.content;
-        if (text) yield text;
-        if (chunk.usage) {
-          const cached = chunk.usage.prompt_tokens_details?.cached_tokens ?? 0;
-          usage.inputTokens = (chunk.usage.prompt_tokens ?? 0) - cached;
-          usage.outputTokens = chunk.usage.completion_tokens ?? 0;
-          usage.cacheReadTokens = cached;
+    for (let round = 0; ; round++) {
+      const lastRound = round >= MAX_TOOL_ROUNDS;
+      const response = await fetch(url, {
+        method: "POST",
+        signal: controller.signal,
+        headers: {
+          Authorization: `Bearer ${key}`,
+          "Content-Type": "application/json",
+          ...(brain.kind === "openrouter" ? { "X-Title": "Aidra" } : {}),
+        },
+        body: JSON.stringify({
+          model,
+          // The AI Gateway tries the backups itself; Gemini and OpenRouter rotate in Aidra (runChatCompletions).
+          ...(brain.kind === "gateway-backup" ? { models: brain.backups, reasoning: { effort: "low" } } : {}),
+          messages,
+          ...(tools ? { tools, tool_choice: lastRound ? "none" : "auto" } : {}),
+          max_tokens: input.maxTokens,
+          stream: true,
+          ...(brain.kind === "gemini" ? {} : { stream_options: { include_usage: true } }),
+        }),
+      });
+      if (!response.ok || !response.body) {
+        const detail = await response.text().catch(() => "");
+        throw new BrainHttpError(response.status, detail.slice(0, 200));
+      }
+      const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+      let buffer = "";
+      let text = "";
+      let finish: string | null = null;
+      const calls = new Map<number, { id: string; name: string; args: string }>();
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        watch.touch();
+        buffer += value;
+        const lines = buffer.split("\n");
+        buffer = lines.pop() ?? "";
+        for (const line of lines) {
+          const data = line.startsWith("data:") ? line.slice(5).trim() : "";
+          if (!data || data === "[DONE]") continue;
+          const chunk = JSON.parse(data) as ChatChunk;
+          if (chunk.error) throw new Error(chunk.error.message ?? "The AI service reported an error");
+          if (chunk.model) servedBy = chunk.model;
+          const choice = chunk.choices?.[0];
+          const piece = choice?.delta?.content;
+          if (piece) {
+            text += piece;
+            yield piece;
+          }
+          for (const [i, d] of (choice?.delta?.tool_calls ?? []).entries()) {
+            const slot = d.index ?? i;
+            const call = calls.get(slot) ?? { id: "", name: "", args: "" };
+            if (d.id) call.id = d.id;
+            if (d.function?.name) call.name += d.function.name;
+            if (d.function?.arguments) call.args += d.function.arguments;
+            calls.set(slot, call);
+          }
+          if (choice?.finish_reason) finish = choice.finish_reason;
+          if (chunk.usage) {
+            const cached = chunk.usage.prompt_tokens_details?.cached_tokens ?? 0;
+            usage.inputTokens += (chunk.usage.prompt_tokens ?? 0) - cached;
+            usage.outputTokens += chunk.usage.completion_tokens ?? 0;
+            usage.cacheReadTokens = (usage.cacheReadTokens ?? 0) + cached;
+          }
         }
       }
+      const toolCalls = [...calls.values()].filter((c) => c.name);
+      // Some services end a tool round with finish_reason "stop"; the tool calls themselves decide.
+      if (!input.tools || lastRound || toolCalls.length === 0) return { model: servedBy, usage, toolRounds: round };
+      void finish;
+      const withIds = toolCalls.map((c, i) => ({ ...c, id: c.id || `call_${round}_${i}` }));
+      messages.push({
+        role: "assistant",
+        content: text || null,
+        tool_calls: withIds.map((c) => ({ id: c.id, type: "function" as const, function: { name: c.name, arguments: c.args || "{}" } })),
+      });
+      for (const c of withIds) {
+        let args: Record<string, unknown> = {};
+        try {
+          args = c.args ? (JSON.parse(c.args) as Record<string, unknown>) : {};
+        } catch {
+          messages.push({ role: "tool", tool_call_id: c.id, content: JSON.stringify({ error: "The tool input wasn't valid JSON. Try again." }) });
+          continue;
+        }
+        const run = await input.tools.run(c.name, args);
+        watch.touch();
+        messages.push({ role: "tool", tool_call_id: c.id, content: run.result });
+      }
+      if (text) yield "\n\n";
     }
-    return { model, usage };
   } finally {
     watch.stop();
   }
+}
+
+/**
+ * Other companies' models through an OpenAI-compatible service. The AI
+ * Gateway tries its backups itself. For Gemini and OpenRouter, Aidra rotates:
+ * each model in turn, skipping ones that failed in the last minute, until one
+ * starts answering. A model that fails after it started answering hands over
+ * to the next shift (which carries on from where it stopped).
+ */
+async function* runChatCompletions(brain: Brain, input: BrainInput): AsyncGenerator<string, BrainResult> {
+  if (!rotatesModels(brain)) return yield* runChatModel(brain, brain.model, input);
+  const models = [brain.model, ...brain.backups];
+  const rested = shiftOrder(
+    models.map((m) => ({ ...brain, id: `${brain.id}:${m}`, model: m })),
+    health,
+    Date.now(),
+  );
+  let lastError: unknown = new Error("No model answered.");
+  for (const candidate of rested) {
+    let started = false;
+    // A model that already changed something (a tool that acted) must not be retried on the next model.
+    let acted = false;
+    const tools = input.tools
+      ? {
+          ...input.tools,
+          run: async (name: string, args: Record<string, unknown>) => {
+            const r = await input.tools!.run(name, args);
+            if (r.acted) acted = true;
+            return r;
+          },
+        }
+      : undefined;
+    try {
+      const run = runChatModel(brain, candidate.model, { ...input, ...(tools ? { tools } : {}) });
+      for (;;) {
+        const step = await run.next();
+        if (step.done) {
+          delete health[candidate.id];
+          return step.value;
+        }
+        started = true;
+        yield step.value;
+      }
+    } catch (error) {
+      health[candidate.id] = Date.now();
+      if (started || acted) throw error;
+      lastError = error;
+      console.error(`${brain.label} model ${candidate.model} failed, trying the next:`, error instanceof Error ? error.message : error);
+    }
+  }
+  throw lastError;
 }
 
 class BrainHttpError extends Error {
@@ -331,19 +455,26 @@ export async function* streamReply(req: ReplyRequest): AsyncGenerator<string> {
     return;
   }
 
-  // With Google Calendar connected, Claude brains get the calendar tools.
-  // The backups have none, so their instructions say the calendar can't be reached just now.
-  const calendar = await hasCalendar(req.userId).catch(() => false);
-  const profile = { assistantName: req.assistantName, userName: req.userName, timeZone: req.timeZone };
-  const withTools = assistantSystemPrompt({ ...profile, calendar: "tools" });
-  const plain = assistantSystemPrompt({ ...profile, calendar: calendar ? "unavailable" : "not_connected" });
+  // Every brain gets the tools: reminders and tasks always; the calendar and mail when connected.
+  const [calendar, mail] = await Promise.all([hasCalendar(req.userId).catch(() => false), gmailAccount(req.userId).then(Boolean).catch(() => false)]);
+  const system = assistantSystemPrompt({
+    assistantName: req.assistantName,
+    userName: req.userName,
+    timeZone: req.timeZone,
+    calendar: calendar ? "tools" : "not_connected",
+    organiser: true,
+    mail: mail ? "tools" : "not_connected",
+  });
   const messages = toApiMessages(req.history.slice(0, -1), req.userText, contextLine(new Date(), req.timeZone));
-  /** Calendar changes made (or sent to Needs you) during this reply. */
+  /** Changes made (or sent to Needs you) during this reply. */
   const acted: string[] = [];
+  const definitions = [...(calendar ? CALENDAR_TOOLS : []), ...REMINDER_TOOLS, ...TASK_TOOLS, ...(mail ? MAIL_TOOLS : [])] as readonly Anthropic.Tool[];
   const tools: BrainInput["tools"] = {
-    definitions: CALENDAR_TOOLS as readonly Anthropic.Tool[],
+    definitions,
     async run(name, input) {
-      const run = await runCalendarTool(req.userId, req.timeZone, name, input);
+      const run = isAssistantTool(name)
+        ? await runAssistantTool(req.userId, req.timeZone, name, input)
+        : await runCalendarTool(req.userId, req.timeZone, name, input);
       if (run.acted) acted.push(run.acted);
       return run;
     },
@@ -352,13 +483,11 @@ export async function* streamReply(req: ReplyRequest): AsyncGenerator<string> {
   let said = "";
   for (const brain of order) {
     const continuing = said.length > 0;
-    const canUseTools = calendar && (brain.kind === "anthropic" || brain.kind === "gateway-claude");
-    const system = canUseTools ? withTools : plain;
     const input: BrainInput = {
       system: continuing ? `${system}\n\n${continuationNote(said)}` : system,
       messages,
       maxTokens: MAX_TOKENS,
-      ...(canUseTools ? { tools } : {}),
+      tools,
     };
     // When carrying on, hold back the first words to drop any repeated opening.
     let held = continuing ? "" : null;
@@ -396,7 +525,7 @@ export async function* streamReply(req: ReplyRequest): AsyncGenerator<string> {
     } catch (error) {
       health[brain.id] = Date.now();
       console.error(`AI shift "${brain.label}" failed, handing over:`, error instanceof Error ? error.message : error);
-      // Never hand over after the calendar was changed: the next brain might do it twice.
+      // Never hand over after something was changed: the next brain might do it twice.
       if (acted.length > 0) {
         yield `\n\nI lost my connection there. What I did: ${acted.join("; ")}.`;
         return;
@@ -484,19 +613,13 @@ export async function checkBrain(): Promise<BrainStatus> {
     all.map(async (brain): Promise<ShiftStatus> => {
       try {
         let text = "";
-        // Claude shifts also make one tool call, so the check covers the tool
-        // round trip (Claude's turn and thinking sent back) as Aidra uses it.
-        const claude = brain.kind === "anthropic" || brain.kind === "gateway-claude";
+        // Every brain makes one tool call, so the check covers the tool round
+        // trip as Aidra uses it (for Claude: its turn and thinking sent back).
         const run = runBrain(brain, {
           system: "You are a status check.",
-          messages: [
-            {
-              role: "user",
-              content: claude ? "Call the ping tool once, then reply with the single word it returned." : "Reply with the single word: ready",
-            },
-          ],
+          messages: [{ role: "user", content: "Call the ping tool once, then reply with the single word it returned." }],
           maxTokens: 200,
-          ...(claude ? { tools: STATUS_TOOLS } : {}),
+          tools: STATUS_TOOLS,
         });
         let step = await run.next();
         while (!step.done) {
@@ -504,7 +627,7 @@ export async function checkBrain(): Promise<BrainStatus> {
           step = await run.next();
         }
         const rounds = step.value.toolRounds ?? 0;
-        const toolNote = claude ? (rounds > 0 ? " (tool call worked)" : " (no tool call made)") : "";
+        const toolNote = rounds > 0 ? " (tool call worked)" : " (no tool call made)";
         return { label: brain.label, working: true, detail: `${step.value.model} answered: ${text.trim().slice(0, 30)}${toolNote}` };
       } catch (error) {
         return { label: brain.label, working: false, detail: explain(error) };

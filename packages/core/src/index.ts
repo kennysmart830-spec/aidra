@@ -14,3 +14,4 @@ export * from "./tasks";
 export * from "./promises";
 export * from "./summaries";
 export * from "./costs";
+export * from "./assistant-tools";
