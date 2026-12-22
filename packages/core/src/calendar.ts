@@ -21,6 +21,8 @@ export interface CalEvent {
   attendees?: Attendee[];
   /** True when the user organises it (so Aidra may move it, with approval if others are invited). */
   organizerSelf?: boolean;
+  /** A focus block Aidra added and protects: when something clashes with it, Aidra moves the other event. */
+  focus?: boolean;
 }
 
 export interface Interval {
@@ -254,7 +256,7 @@ export function timelineRows(events: CalEvent[], timeZone: string, now: Date): T
   const next = events.find((e) => !e.allDay && e.end > now);
   return events.map((e) => {
     const guests = (e.attendees ?? []).filter((a) => !a.self).length;
-    const parts = [e.allDay ? "All day" : durationLabel(e)];
+    const parts = e.focus ? ["Protected by Aidra"] : [e.allDay ? "All day" : durationLabel(e)];
     if (e.location) parts.push(e.location);
     if (guests > 0) parts.push(`${guests} ${guests === 1 ? "guest" : "guests"}`);
     return {

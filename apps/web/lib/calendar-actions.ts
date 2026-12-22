@@ -19,7 +19,11 @@ import { cancelEvent, createEvent, getEvent, listEvents, moveEvent, type NewEven
 import { appendSyncEvent } from "./sync-server";
 
 export type Proposal =
-  | { kind: "calendar.create"; key?: string; event: { title: string; start: string; end: string; attendees?: string[]; location?: string } }
+  | {
+      kind: "calendar.create";
+      key?: string;
+      event: { title: string; start: string; end: string; attendees?: string[]; location?: string; focus?: boolean };
+    }
   | { kind: "calendar.move"; key?: string; eventId: string; title: string; start: string; end: string }
   | { kind: "calendar.cancel"; key?: string; eventId: string; title: string };
 
@@ -87,7 +91,11 @@ export async function execute(userId: string, proposal: Proposal): Promise<{ sum
   if (proposal.kind === "calendar.move") {
     const before = await getEvent(userId, proposal.eventId);
     const moved = await moveEvent(userId, proposal.eventId, new Date(proposal.start), new Date(proposal.end), affectsOthers(before));
-    const summary = `Moved ${moved.title} to ${clockTime(moved.start, timeZone)} on ${localDate(moved.start, timeZone)}`;
+    // A break before the next meeting only moves the end: say so, rather than "moved".
+    const summary =
+      moved.start.getTime() === before.start.getTime()
+        ? `Ended ${moved.title} at ${clockTime(moved.end, timeZone)} on ${localDate(moved.end, timeZone)}`
+        : `Moved ${moved.title} to ${clockTime(moved.start, timeZone)} on ${localDate(moved.start, timeZone)}`;
     await logAction(userId, affectsOthers(before) ? "change_calendar_shared" : "change_calendar_self", summary, {
       kind: "calendar.move",
       eventId: before.id,
@@ -101,7 +109,13 @@ export async function execute(userId: string, proposal: Proposal): Promise<{ sum
   const summary = `Cancelled ${before.title}`;
   await logAction(userId, affectsOthers(before) ? "change_calendar_shared" : "change_calendar_self", summary, {
     kind: "calendar.create",
-    event: { title: before.title, start: before.start.toISOString(), end: before.end.toISOString(), location: before.location },
+    event: {
+      title: before.title,
+      start: before.start.toISOString(),
+      end: before.end.toISOString(),
+      location: before.location,
+      ...(before.focus ? { focus: true } : {}),
+    },
   });
   return { summary };
 }
@@ -152,7 +166,9 @@ export async function today(userId: string, now = new Date()): Promise<TodayView
   const workday = { start: zonedTime(date, 9, 0, timeZone), end: zonedTime(date, 19, 0, timeZone) };
 
   for (const clash of clashes) {
-    const movable = clash.second.organizerSelf ? clash.second : clash.first.organizerSelf ? clash.first : null;
+    // Move an event you organise, the later one first; a protected focus block only if nothing else can move.
+    const yours = [clash.second, clash.first].filter((e) => e.organizerSelf);
+    const movable = yours.find((e) => !e.focus) ?? yours[0] ?? null;
     if (!movable) continue;
     const other = movable === clash.second ? clash.first : clash.second;
     const minutes = Math.round((movable.end.getTime() - movable.start.getTime()) / 60_000);

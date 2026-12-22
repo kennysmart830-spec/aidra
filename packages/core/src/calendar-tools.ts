@@ -44,6 +44,11 @@ export const CALENDAR_TOOLS: readonly ToolDefinition[] = [
         duration_minutes: { type: "integer", minimum: 5, maximum: 1440 },
         attendees: { type: "array", items: { type: "string" }, description: "Guests' email addresses. Only addresses the user gave." },
         location: { type: "string" },
+        focus: {
+          type: "boolean",
+          description:
+            "True for a focus block: private time the user wants kept free for deep work. Aidra protects it (when something clashes with it, Aidra suggests moving the other event). No guests.",
+        },
       },
       required: ["title", "start"],
     },
@@ -136,7 +141,7 @@ export function parseListInput(input: Record<string, unknown>): ListRequest | To
 
 export interface CreateRequest {
   ok: true;
-  event: { title: string; start: string; end: string; attendees?: string[]; location?: string };
+  event: { title: string; start: string; end: string; attendees?: string[]; location?: string; focus?: boolean };
   ask: { title: string; detail: string };
 }
 
@@ -171,6 +176,9 @@ export function parseCreateInput(input: Record<string, unknown>, timeZone: strin
     attendees = [...new Set(list)];
     if (attendees.length === 0) attendees = undefined;
   }
+  if (input.focus !== undefined && typeof input.focus !== "boolean") return { ok: false, error: "focus must be true or false." };
+  const focus = input.focus === true;
+  if (focus && attendees) return { ok: false, error: "A focus block is private time, so it can't have guests." };
   const location = input.location === undefined ? undefined : text(input.location, 300);
   if (input.location !== undefined && !location) return { ok: false, error: "location must be up to 300 characters." };
 
@@ -184,6 +192,7 @@ export function parseCreateInput(input: Record<string, unknown>, timeZone: strin
       end: end.toISOString(),
       ...(attendees ? { attendees } : {}),
       ...(location ? { location } : {}),
+      ...(focus ? { focus: true } : {}),
     },
     ask: {
       title: `Add ${title}${guests}?`,
@@ -252,6 +261,7 @@ export function eventForTool(e: CalEvent, timeZone: string) {
     end: e.allDay ? "" : clockTime(e.end, timeZone),
     guests: (e.attendees ?? []).filter((a) => !a.self).length,
     youOrganise: e.organizerSelf ?? false,
+    ...(e.focus ? { protectedFocus: true } : {}),
     ...(e.location ? { location: e.location } : {}),
   };
 }

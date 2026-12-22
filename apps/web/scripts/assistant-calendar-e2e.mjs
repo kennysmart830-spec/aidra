@@ -96,7 +96,15 @@ const sync = await (await me("/api/sync?after=0")).json();
 const activity = (sync.events ?? sync.changes ?? []).filter((e) => e.data?.kind === "activity").map((e) => e.data.summary);
 check("the changes are logged as activity", ["Added Focus time", "Moved Gym", "Cancelled Gym"].every((s) => activity.some((a) => a.startsWith(s))), JSON.stringify(activity));
 
-// 9. Without a calendar, no tools are offered
+// 9. Focus time: added as a protected block, and a clash moves the other event, not the focus block
+reply = await say(token, tool("create_event", { title: "Focus time", start: `${tomorrow}T13:00`, duration_minutes: 120, focus: true }));
+check("Aidra adds focus time at once", reply.includes("Added Focus time at 13:00"), reply.slice(0, 160));
+const listed = await say(token, tool("list_events", { date: tomorrow }));
+check("the focus block is marked as protected", /"title":"Focus time"[^}]*"protectedFocus":true/.test(listed), listed.slice(0, 300));
+reply = await say(token, tool("create_event", { title: "Deep work", start: `${tomorrow}T13:00`, focus: true, attendees: ["ada@example.com"] }));
+check("a focus block can't have guests", reply.includes("can't have guests"), reply.slice(0, 160));
+
+// 10. Without a calendar, no tools are offered
 await fetch(fakeAi + "/__mode", { method: "POST", body: JSON.stringify({}) });
 reply = await say(noCalendarToken, tool("create_event", { title: "X", start: `${tomorrow}T10:00` }));
 const noCalCalls = await (await fetch(fakeAi + "/__log")).json();

@@ -137,14 +137,15 @@ The first version people use every day: calendar, inbox, reminders, calls and a 
 - [x] Find a time that suits several people (free/busy; says whose calendar Google won't show)
 - [x] Every change is logged (with what's needed to undo it) and reaches your other devices, which refresh their timeline
 - [x] Create, move and cancel events by text with Aidra: Aidra looks events up, then adds, moves or cancels them through the same rule (private changes happen, anything that notifies other people waits in "Needs you"). Voice uses the same path once phone voice input is built
-- [ ] Back-to-back meetings: suggest buffers (the rule is built and tested; the card comes next)
-- [ ] Protected focus blocks
+- [x] Back-to-back meetings: Aidra suggests a short break (5 minutes, or 10 after a meeting of an hour or more) by ending a meeting you organise a little early, or starting the next one later; once, as a "Needs you" card
+- [x] Protected focus blocks (first version): ask Aidra for focus time and it adds a private block marked "Protected by Aidra" on Today; when something clashes with it, Aidra proposes moving the other event
+- [ ] Focus hours setting: Aidra keeps a set number of focus hours each week by itself (needs a design on the canvas first)
 - [x] Phone: real calendar on the Today tab when signed in (same lines as the web, Join button for video calls, pull down to refresh, updates when another device changes the calendar); real "Needs you" cards you can approve; "Connect Google Calendar" card if not connected. Signed out, it shows the sample day
 - [ ] Undo button in an Activity page
 
 **Done when:** you run a full week of your real calendar through Aidra without opening Google Calendar.
 
-**Tested:** 10 calendar-rule tests and 11 calendar-tool tests; asking Aidra to add, move and cancel events, 14 of 14 checks (`apps/web/scripts/assistant-calendar-e2e.mjs`); calendar end-to-end test against a fake Google Calendar, 22 of 22 checks (now runs at any hour) (`apps/web/scripts/calendar-e2e.mjs`); browser test of Today: clash card approved, event moved, page refreshed.
+**Tested:** 10 calendar-rule tests and 11 calendar-tool tests; asking Aidra to add, move and cancel events and add focus time, 17 of 17 checks (`apps/web/scripts/assistant-calendar-e2e.mjs`); calendar end-to-end now 30 checks with breaks and focus blocks; calendar end-to-end test against a fake Google Calendar, 22 of 22 checks (now runs at any hour) (`apps/web/scripts/calendar-e2e.mjs`); browser test of Today: clash card approved, event moved, page refreshed.
 
 ### 1.2 Inbox
 

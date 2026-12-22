@@ -131,8 +131,27 @@ check("the suggestion is made only once", (await bufferCards()).length === 1);
 await me(`/api/needs-you/${cards[0]?.id}`, { method: "POST", body: JSON.stringify({ decision: "approve" }) });
 const planning = await (await google("/calendars/primary/events/planning")).json();
 check("approving it ends the meeting 10 minutes early", planning.end?.dateTime === at(22, 50) && planning.start?.dateTime === at(22, 0), JSON.stringify(planning.end));
+const activityLog = (await (await me("/api/sync?after=0")).json()).events.filter((e) => e.data?.kind === "activity").map((e) => e.data.summary);
+check("the activity log says the meeting now ends earlier", activityLog.some((a) => a.startsWith("Ended Planning at 22:50")), JSON.stringify(activityLog));
 const femi = await (await google("/calendars/primary/events/femi")).json();
 check("the other person's meeting is left alone", femi.start?.dateTime === at(23, 0));
+
+// 10. A protected focus block: shown as protected, and a clash moves the other event
+await google("/__seed", {
+  method: "POST",
+  body: JSON.stringify({
+    events: [
+      { id: "focus", summary: "Deep work", start: { dateTime: at(17, 15) }, end: { dateTime: at(18, 15) }, organizer: { self: true },
+        extendedProperties: { private: { aidra: "focus" } } },
+      // The focus block starts later, so before this rule Aidra would have proposed moving it.
+      { id: "sync", summary: "Team sync", start: { dateTime: at(17, 0) }, end: { dateTime: at(17, 45) }, organizer: { self: true } },
+    ],
+  }),
+});
+const withFocus = await (await me("/api/calendar/today")).json();
+check("a focus block shows as protected by Aidra", withFocus.rows?.find((r) => r.id === "focus")?.detail === "Protected by Aidra", JSON.stringify(withFocus.rows?.find((r) => r.id === "focus")));
+const focusCards = (await (await me("/api/needs-you")).json()).items.map((i) => i.title);
+check("a clash with focus time moves the other event", focusCards.some((t) => t.startsWith("Move Team sync")) && !focusCards.some((t) => t.startsWith("Move Deep work")), JSON.stringify(focusCards));
 
 console.log(failures === 0 ? "\nALL PASSED" : `\n${failures} FAILED`);
 process.exit(failures === 0 ? 0 : 1);

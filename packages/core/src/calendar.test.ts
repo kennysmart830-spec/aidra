@@ -9,6 +9,7 @@ import {
   localDate,
   mergeIntervals,
   suggestBuffer,
+  timelineRows,
   timeZoneOffsetMinutes,
   zonedTime,
   type CalEvent,
@@ -130,5 +131,16 @@ describe("buffers between back-to-back meetings", () => {
   it("leaves alone meetings you don't organise and ones that would get too short", () => {
     expect(suggestBuffer(backToBack([ev("a", "2027-01-14T09:00:00Z", "2027-01-14T09:30:00Z"), ev("b", "2027-01-14T09:30:00Z", "2027-01-14T10:00:00Z")])[0]!)).toBeNull();
     expect(suggestBuffer(backToBack([ev("a", "2027-01-14T09:00:00Z", "2027-01-14T09:20:00Z", mine), ev("b", "2027-01-14T09:20:00Z", "2027-01-14T09:40:00Z", mine)])[0]!)).toBeNull();
+  });
+});
+
+describe("focus blocks on the timeline", () => {
+  it("shows a focus block as protected by Aidra", () => {
+    const rows = timelineRows(
+      [ev("f", "2027-01-14T14:00:00Z", "2027-01-14T16:00:00Z", { focus: true }), ev("m", "2027-01-14T16:00:00Z", "2027-01-14T16:30:00Z")],
+      "Europe/London",
+      new Date("2027-01-14T09:00:00Z"),
+    );
+    expect(rows.map((r) => r.detail)).toEqual(["Protected by Aidra", "30 min"]);
   });
 });

@@ -78,8 +78,8 @@ DATABASE_URL=postgresql://postgres@127.0.0.1:5433/aidra_test BETTER_AUTH_SECRET=
 node scripts/assistant-calendar-e2e.mjs
 ```
 
-Run `api-e2e.mjs` on a freshly seeded robot user, and before `brain-e2e.mjs`: it deletes the account at the
-end, and when it ran after `brain-e2e.mjs` on the same user, two of its checks failed (all pass on a fresh user).
+`api-e2e.mjs` expects demo mode: run it against the app started without any AI keys or the fake AI (with
+them, its two reply checks fail). It deletes the robot user at the end, so seed it again before another run.
 
 ## Brain shifts (AI failover)
 

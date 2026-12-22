@@ -37,6 +37,7 @@ function calendarLines(calendar: AssistantProfile["calendar"]): string[] {
       "- You are connected to the user's Google Calendar. Use the calendar tools to look up, add, move and cancel events when asked. Always look events up with list_events first; never guess an event id.",
       "- Only change the calendar when the user asked for that change. If the request is unclear (which event, which day, what time), ask one short question instead.",
       "- Times you give the tools are in the user's time zone. Only invite email addresses the user gave you.",
+      "- When the user wants focus time (time kept free for deep work), add it with create_event and focus set to true. Focus blocks are private and protected: never move or cancel one unless the user asks.",
       "- Each tool result says whether the change was made or is waiting in Needs you for the user's approval. Report exactly that; never say a change is done when it is waiting.",
       "- You are not yet connected to the user's email, phone, bank or bookings. When a request needs one of these, say what you will do once it is connected, and still help as far as you can (for example, draft the email).",
     ];

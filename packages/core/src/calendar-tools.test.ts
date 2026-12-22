@@ -82,6 +82,15 @@ describe("calendar tools", () => {
     }
   });
 
+  it("adds a focus block as protected private time, never with guests", () => {
+    const r = parseCreateInput({ title: "Focus time", start: "2027-01-14T14:00", duration_minutes: 120, focus: true }, LONDON, now);
+    expect(r).toMatchObject({ ok: true, event: { title: "Focus time", focus: true, end: "2027-01-14T16:00:00.000Z" } });
+    expect(parseCreateInput({ title: "Focus", start: "2027-01-14T14:00", focus: true, attendees: ["ada@example.com"] }, LONDON, now)).toMatchObject({ ok: false });
+    expect(parseCreateInput({ title: "Focus", start: "2027-01-14T14:00", focus: "yes" }, LONDON, now)).toMatchObject({ ok: false });
+    const plain = parseCreateInput({ title: "Dentist", start: "2027-01-14T14:00" }, LONDON, now);
+    if (plain.ok) expect(plain.event.focus).toBeUndefined();
+  });
+
   const standup = { title: "Standup", start: new Date("2027-01-14T09:00:00Z"), end: new Date("2027-01-14T09:15:00Z") };
 
   it("moves an event and keeps its length", () => {

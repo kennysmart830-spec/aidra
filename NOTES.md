@@ -15,7 +15,7 @@ Read this first. Update it at the end of every session (see "Handoff rule" in `C
 
 - `pnpm install`, `pnpm typecheck`, `pnpm test` (49 tests) and the web build all passed on `main` (`c321c25`).
 - End-to-end tests run locally: `calendar-e2e.mjs` 22 of 22, `brain-e2e.mjs` 9 of 9, `api-e2e.mjs` all passed
-  (on a fresh robot user; see the note in `docs/TESTING.md`).
+  (it needs the app in demo mode; see the note in `docs/TESTING.md`).
 - One thing off-plan, fixed on this branch: Aidra's instructions (`packages/core/src/assistant.ts`) still told
   it "you are not yet connected to the user's calendar", even for users whose Google Calendar is connected.
 
@@ -35,14 +35,27 @@ Read this first. Update it at the end of every session (see "Handoff rule" in `C
     calendar, Aidra does **not** hand over to the next brain (it could make the change twice); it says what it did.
   - `packages/core/src/assistant.ts`: instructions now depend on the calendar ("tools", "unavailable",
     "not connected"), and say never to report a waiting change as done.
-- New end-to-end test `apps/web/scripts/assistant-calendar-e2e.mjs` (14 of 14), with the fake AI taught to ask
+- New end-to-end test `apps/web/scripts/assistant-calendar-e2e.mjs` (now 17 of 17), with the fake AI taught to ask
   for a tool (`scripts/fake-ai.mjs`). Steps in `docs/TESTING.md`.
+- **Back-to-back meetings: Aidra suggests a short break** (second part of this session).
+  `suggestBuffer()` in `packages/core/src/calendar.ts` (tested): 5 minutes, or 10 after a meeting of an hour or
+  more, by ending the first meeting early if you organise it, otherwise starting the second later if you organise
+  that one; never leaves a meeting under 20 minutes; never touches other people's meetings. `today()` in
+  `apps/web/lib/calendar-actions.ts` puts it in "Needs you" once per pair (key `buffer:<date>:<a>:<b>`), only for
+  meetings that haven't started. Decision taken: it always **suggests** (a card), even for private events where
+  the `add_buffer` setting is "Just do it", because silently shortening your own events felt surprising. The
+  owner may want to change that. The activity log now says "Ended Planning at 22:50" for such a change.
+- **Protected focus blocks, first version.** `create_event` takes `focus: true`; the event is marked privately on
+  Google (`extendedProperties.private.aidra = "focus"`), shows "Protected by Aidra" on Today (matches the design),
+  can't have guests, and when something clashes with it Aidra proposes moving the other event. Undo data keeps
+  the mark. `calendar-e2e.mjs` is now 30 checks (breaks and focus blocks added).
 
 ### Where it stopped, and the exact next step
 
-Part 1.1 (Calendar). Next: **back-to-back buffer card** (rule `backToBack` already in core; autonomy kind
-`add_buffer` is "do"), then **protected focus blocks**, then the **Activity page with Undo** (`actions` table
-already stores undo data for every change, including the ones Aidra now makes when asked).
+Part 1.1 (Calendar). Next: the **Activity page with Undo** (`actions` table already stores undo data for every
+change, including the ones Aidra makes when asked). It is a new screen, so per CLAUDE.md design it on the canvas
+and get the owner's OK first. After that: a **focus hours setting** (Aidra keeps focus time each week by itself;
+also needs a design), and declining invites that land on focus time (needs invite-reply tools).
 
 ### Broken, half-finished or untested
 
@@ -52,6 +65,9 @@ already stores undo data for every change, including the ones Aidra now makes wh
   Needs you).
 - Voice: the phone has no voice input yet, so "by voice" will use this same path once voice is built.
 - If the person sends the same request twice, Aidra may add the event twice (no duplicate check yet).
+- Focus time is only "protected" by Aidra's own suggestions: Google can still accept a meeting invite over it.
+- In this cloud session the work went onto the same branch as the first part (the session may push only to
+  this branch), so the one pull request holds all three parts, in separate commits.
 - Still open from before: signed-in phone Today screen untested on a real phone; GitHub Actions CI run never
   confirmed; push notifications need an Expo access token; email verification and password reset need a domain.
 
@@ -65,5 +81,5 @@ pnpm dev:mobile   # phone app with Expo (EXPO_OFFLINE=1 if api.expo.dev is unrea
 ```
 
 End-to-end tests (local PostgreSQL on port 5433, fake Google and fake AI services): see `docs/TESTING.md`
-— `apps/web/scripts/api-e2e.mjs` (25 checks), `calendar-e2e.mjs` (22), `brain-e2e.mjs` (9),
-`assistant-calendar-e2e.mjs` (14).
+— `apps/web/scripts/api-e2e.mjs` (25 checks, demo mode only), `calendar-e2e.mjs` (30), `brain-e2e.mjs` (9),
+`assistant-calendar-e2e.mjs` (17).

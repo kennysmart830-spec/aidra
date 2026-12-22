@@ -86,6 +86,7 @@ interface GoogleEvent {
   organizer?: { self?: boolean };
   attendees?: { email: string; displayName?: string; self?: boolean; responseStatus?: Attendee["responseStatus"] }[];
   conferenceData?: { entryPoints?: { entryPointType?: string; uri?: string }[] };
+  extendedProperties?: { private?: Record<string, string> };
 }
 
 /** Converts a Google event to Aidra's calendar format. */
@@ -101,6 +102,7 @@ export function fromGoogle(e: GoogleEvent): CalEvent {
     location: e.location,
     meetingLink: e.hangoutLink ?? video,
     organizerSelf: e.organizer?.self ?? true,
+    ...(e.extendedProperties?.private?.aidra === "focus" ? { focus: true } : {}),
     attendees: e.attendees?.map((a) => ({
       email: a.email,
       name: a.displayName,
@@ -134,6 +136,8 @@ export interface NewEvent {
   attendees?: string[];
   location?: string;
   description?: string;
+  /** A protected focus block (marked privately on the event, so only Aidra sees the mark). */
+  focus?: boolean;
 }
 
 /** Creates an event; invitations go out when there are attendees. */
@@ -151,6 +155,7 @@ export async function createEvent(userId: string, e: NewEvent): Promise<CalEvent
         start: { dateTime: e.start.toISOString() },
         end: { dateTime: e.end.toISOString() },
         attendees: e.attendees?.map((email) => ({ email })),
+        ...(e.focus ? { extendedProperties: { private: { aidra: "focus" } } } : {}),
       }),
     },
   );
