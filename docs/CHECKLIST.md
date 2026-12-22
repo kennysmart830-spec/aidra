@@ -42,7 +42,7 @@ The ground everything else stands on: accounts, brand, screens, code, sign-in, a
 - [ ] Apple Developer account ($99 a year) and Google Play Console ($25 once)
 - [ ] Anthropic API account for Claude
 - [ ] Google Cloud project with sign-in, Calendar and Gmail access, in testing mode
-- [ ] Microsoft app registration for Outlook (ready for Phase 2)
+- [ ] Microsoft app registration for Outlook (ready for Phase 3)
 
 **Done when:** every account exists and every key is stored in the hosting settings, never in the code.
 
@@ -123,10 +123,10 @@ The ground everything else stands on: accounts, brand, screens, code, sign-in, a
 - [ ] Add a card in the Vercel dashboard (AI Gateway page) so Vercel's free Gateway credit switches on; the Gateway refuses until then ("To use free AI Gateway credit, add a credit card"), so Aidra gives demo replies (you)
 - [ ] **Built** · Brains in shifts: Claude Sonnet 5.5 first, then backups from other companies (OpenAI GPT-5.6 Terra, Google Gemini 3.5 Flash, DeepSeek V4 Pro, Claude Haiku 5.5), then OpenRouter if its key is added. If one fails, the next takes over and finishes a cut-off reply; a failed brain rests 60 seconds, then the stronger one takes over again. No backup costs more than Sonnet 5.5. If all fail, demo reply
 - [ ] **Built** · Free brains in rotation: Google Gemini (6 models) and OpenRouter's free models (6), tried one after another; a model that fails is skipped (a day if it doesn't exist on the account; OpenRouter rests until its free daily allowance resets)
-- [ ] **Built** · Privacy: AI services that may train on what they're sent (Gemini free tier, OpenRouter free models) never see your email or calendar, not even earlier replies about them
+- [ ] **Built** · Privacy: AI services that may train on what they're sent (Gemini free tier, OpenRouter free models) never see your email or calendar, not even earlier replies about them; when they're connected, the sign-in and You pages say so plainly
 - [ ] **Built** · The chatbot really does things on every brain: sets reminders (one-off or repeating), adds and finishes tasks, snoozes, reads your sorted inbox, sums up long threads, finds promises; calendar changes as before; email and event text is treated as information, never as instructions
 - [ ] **Built** · Phone layout: tab bar at the bottom (Today, Inbox, Tasks, Activity, You); the chat box and mic are fixed just above it on every page, no scrolling; the conversation opens over the page
-- [ ] Gemini key added in Vercel as `GEMINI_API_KEY`, and OpenRouter key as `OPENROUTER_API_KEY` (you; steps in NOTES.md)
+- [ ] Gemini key added in Vercel as `GEMINI_API_KEY`, and OpenRouter key as `OPENROUTER_API_KEY` (you)
 - [ ] Decide: Claude via the Gateway card, Gemini with billing, or free keys with honest wording (you)
 - [ ] **Built** · Settings: the assistant's name is used in replies
 - [ ] **Built** · Phone: type to Aidra, plan cards, replies read aloud with the phone's voice; same conversation as your other devices
@@ -136,7 +136,7 @@ The ground everything else stands on: accounts, brand, screens, code, sign-in, a
 
 **Done when:** you can ask Aidra something by voice and by text, on web and phone, and get a clear spoken answer.
 
-**Tested:** brain shifts test against a fake AI service, 10 of 10 checks (Claude answers; Claude cut off halfway and the backup finished the same sentence; failed brain rests; all down gives a demo reply; OpenRouter covers the Gateway; status lists every shift and checks Claude's tool round trip). End-to-end API test, 25 of 25 checks passed (see `docs/TESTING.md`), including 20 simultaneous changes and a change reaching another device in 1.5 seconds; browser test: a card approved on one device disappeared on the other.
+**Tested:** brain shifts against a fake AI service, 10 of 10 checks; the chatbot on Gemini and OpenRouter with real tools, 27 of 27 checks (rotation, day-long rests, OpenRouter's daily cap, privacy, Gemini's thought signatures); end-to-end API test, 28 of 28 checks, including 20 simultaneous changes and a change reaching another device in 1.5 seconds.
 
 ## Phase 1: MVP, "your day, handled"
 
@@ -167,10 +167,10 @@ The first version people use every day: calendar, inbox, reminders, calls and a 
 
 - [ ] **Built** · "Connect Gmail" button on the Inbox page (read-only)
 - [ ] Gmail read access added to the Google Cloud consent screen, so the button works for you (you)
-- [ ] **Built** · read-only Gmail reader (recent inbox threads, one thread); nothing in the mailbox can be changed
-- [ ] **Built** · sorting rules: newsletters and no-reply mail go to Read later (unless its subject or preview looks urgent: security, payments, deadlines, travel changes), threads you wrote last to someone else go to Waiting on, due a chase after 3 days; Claude Haiku sorts the rest, with a safe fallback when its answer is unusable (urgent-looking machine mail to Act now, mail written to you to Reply); both your sign-in email and your Gmail address count as you; cost recorded per user
+- [ ] **Built** · Read-only Gmail reader (recent inbox threads, one thread); nothing in the mailbox can be changed
+- [ ] **Built** · Sorting rules: newsletters and no-reply mail go to Read later (unless its subject or preview looks urgent: security, payments, deadlines, travel changes), threads you wrote last to someone else go to Waiting on, due a chase after 3 days; Claude Haiku sorts the rest, with a safe fallback when its answer is unusable (urgent-looking machine mail to Act now, mail written to you to Reply); both your sign-in email and your Gmail address count as you; cost recorded per user
 - [ ] **Built** · Inbox screen: mail sorted into Act now, Reply, Waiting on, Read later, each with its reason; "Time to follow up" marks
-- [ ] **Built** · short summaries of long threads (4 or more messages, or a long read): 1 to 3 plain sentences and what's asked of you; every name, date and amount must be in the thread, or there's no summary; kept per thread, so an unchanged thread is never summarised twice; Claude Haiku, cost recorded. Needs Gmail access to run
+- [ ] **Built** · Short summaries of long threads (4 or more messages, or a long read): 1 to 3 plain sentences and what's asked of you; every name, date and amount must be in the thread, or there's no summary; kept per thread, so an unchanged thread is never summarised twice; Claude Haiku, cost recorded. Needs Gmail access to run
 - [ ] **Built** · "Sum up" on each thread on the Inbox screen
 - [ ] Learn your writing style from your sent mail: greetings, sign-offs, favourite phrases, formality per person
 - [ ] Learn from every edit you make to a draft
@@ -186,12 +186,12 @@ The first version people use every day: calendar, inbox, reminders, calls and a 
 
 ### 1.3 Tasks and reminders
 
-- [ ] **Built** · repeat rules (daily, every N days, weekdays, weekly on chosen days, every N weeks, monthly on a day or "the last Friday", yearly), with an end date or a number of times, in plain words ("every Monday at 9:00"); the time stays put across clock changes, and the 31st falls on the last day of shorter months
-- [ ] **Built** · reminder timing: quiet hours from your sleep and wake hours (a non-urgent reminder waits until you wake; an urgent one goes at once), snooze for 10 minutes, an hour or until morning (the coming wake-up), done (a repeating reminder moves to its next time; one missed for days catches up to its latest time); reminders API and the reminders table (migration 0005, new columns only)
+- [ ] **Built** · Repeat rules (daily, every N days, weekdays, weekly on chosen days, every N weeks, monthly on a day or "the last Friday", yearly), with an end date or a number of times, in plain words ("every Monday at 9:00"); the time stays put across clock changes, and the 31st falls on the last day of shorter months
+- [ ] **Built** · Reminder timing: quiet hours from your sleep and wake hours (a non-urgent reminder waits until you wake; an urgent one goes at once), snooze for 10 minutes, an hour or until morning (the coming wake-up), done (a repeating reminder moves to its next time; one missed for days catches up to its latest time); reminders API and the reminders table (migration 0005, new columns only)
 - [ ] Reminders for you, as phone notifications (needs your Expo access token)
 - [ ] "Shall I set an alarm too?" after a reminder is set (phone alarm on your main device)
 - [ ] **Built** · Tasks screen: add reminders (once, every day, every weekday, every week, every month; urgent), snooze, done; add and finish tasks; changes from other devices or from Aidra appear by themselves
-- [ ] **Built** · promises you made in your sent mail (last 7 days) become suggested tasks, one "Needs you" card each ("Add a task: Send the deck to Ada by Friday 25 December?"), quoting your own words; due days worked out from when you sent it ("Friday" = the Friday after); no date when unclear; others' promises and quoted replies ignored; each email read by Claude Haiku once; approving adds the task. Needs Gmail access to run
+- [ ] **Built** · Promises you made in your sent mail (last 7 days) become suggested tasks, one "Needs you" card each ("Add a task: Send the deck to Ada by Friday 25 December?"), quoting your own words; due days worked out from when you sent it ("Friday" = the Friday after); no date when unclear; others' promises and quoted replies ignored; each email read by Claude Haiku once; approving adds the task. Needs Gmail access to run
 - [ ] **Built** · "Find promises in sent mail" on the Inbox screen; each promise waits in Needs you to become a task
 - [ ] Reminders to chosen people by email ("remind Ada and Femi, not the whole team")
 - [ ] Close-the-loop guarantee: everything you promised, and everything owed to you, tracked until done; Aidra drafts the chase (idea 1)
@@ -225,7 +225,7 @@ The first version people use every day: calendar, inbox, reminders, calls and a 
 
 - [ ] Autonomy levels for each kind of action, changeable in settings
 - [ ] Trust dial per person and per action; Aidra suggests raising it after 10 correct approvals (idea 4)
-- [ ] "Needs you" stack for approvals on Today
+- [ ] **Built** · "Needs you" stack for approvals on Today (web and phone)
 - [ ] **Built** · Activity page: everything Aidra did, and what you approved or declined in Needs you
 - [ ] Undo on the Activity page for 24 hours (idea 5)
 - [ ] Decision log: every yes and no with its reason, searchable (idea 9)
@@ -237,7 +237,7 @@ The first version people use every day: calendar, inbox, reminders, calls and a 
 ### 1.7 Cost, speed and reliability
 
 - [ ] **Built** · Route tasks by model: Claude Sonnet 5.5 for conversation, Claude Haiku 5.5 for sorting mail, finding promises and summaries (`packages/core/src/models.ts`)
-- [ ] **Built** · AI cost per user per day and per job, in each user's time zone, and a check for users whose last 30 days passed about $8 (the Personal plan target); internal, for your monitoring only; users see no limits
+- [ ] **Built** · AI cost per user per day and per job, in each user's time zone, and a check for users whose last 30 days passed about $8 (the Personal plan target); internal, for your monitoring only
 - [ ] Plan allowances in the app with a usage meter and top-ups (see PRICING.md)
 - [ ] Smart routing: the fast model for simple requests, the advanced one for writing and planning
 - [ ] Error alerts and uptime monitoring

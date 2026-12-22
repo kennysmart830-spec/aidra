@@ -114,7 +114,7 @@ Approved ideas, each placed in a phase below:
 5. **Undo anything for 24 hours**: one-tap Undo on every action in Activity; after 24 hours the option ends. (1.6)
 6. **Energy-aware calendar**: learns your best hours and guards them. (1.1)
 7. **Relationship keeper**: birthdays, people you haven't spoken to in 90 days, a warm note in your voice. (3.1)
-8. **Walk-and-talk voice mode**: hands-free conversation in the car or on a walk. (1.5 and 2.6)
+8. **Walk-and-talk voice mode**: hands-free conversation in the car or on a walk. (1.5)
 9. **Decision log**: every yes and no with its reason, searchable later. (1.6)
 10. **Delegation to real people, and Aidra for companies: "the brain behind the company".** (Phase 2, below)
 11. **Money guard**: unusual charges, renewals and invoices due, always asking before anything is paid. (4.3)
