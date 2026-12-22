@@ -2,7 +2,80 @@
 
 Read this first. Update it at the end of every session (see "Handoff rule" in `CLAUDE.md`).
 
-## Latest session
+## Latest session: review and fixes of the Duet branch
+
+- **Date:** 22 December 2026 (main Claude session, reviewing Claude Duet's work)
+- **Branch:** `duet/aidra-calendar-actions-33dykk` (pull request #1, not merged; merging deploys the live site, so the
+  owner decides)
+- **Checklist:** `docs/CHECKLIST.md` and the plan doc's "Build checklist" tab both updated.
+
+### What the review found and fixed
+
+1. **Tool rounds could fail with the real Claude** (`apps/web/lib/assistant-server.ts`). On the 6th round the
+   request dropped `tools` while the history held tool calls. The API refuses that, and Sonnet 5.5 checks that
+   the system prompt, tools and earlier messages are unchanged since its thinking was produced. Fixed: the
+   same tools on every round; the last round sends `tool_choice: {type: "none"}`. Sending `final.content` back
+   (thinking blocks included) is correct and stays.
+2. **The fake AI was too forgiving** (`apps/web/scripts/fake-ai.mjs`): it now makes the real API's checks
+   (tools present when the history has tool calls; signed thinking blocks unchanged and tied to the same
+   system prompt, tools and messages) and sends a thinking block before each tool call. A new check in
+   `assistant-calendar-e2e.mjs` runs 7 rounds; against the old code it fails (the request is refused and a
+   backup brain takes over), with the fix it passes.
+3. **Every "Needs you" card could appear twice.** Two page loads at the same moment (signing in loads Today
+   twice) both made the same card. Seen in a real browser: 6 cards for 3 suggestions. Fixed with a database
+   rule, one open card per key (`packages/db/migrations/0004_open_card_once.sql`, index
+   `needs_you_open_key_idx`); `askUser` uses it. The migration first marks existing duplicate open cards
+   "expired" (nothing deleted). This also covers two identical requests at the same instant (point e).
+4. **Two identical cards approved one after the other would add the event twice.** `execute()` now checks for
+   the same event before adding (it skips that check when `requestCalendarChange` has just made it, so no extra
+   Google call there). Checked by hand: two approvals, one event, the second says it's already there.
+5. **Aidra suggested trimming a protected focus block** for a break ("Start Focus time at 18:35?").
+   `suggestBuffer` now never trims a focus block (test added).
+6. **Dates in plain words.** Cards and results said "on 2026-12-22"; now "today", "tomorrow" or "on Wednesday
+   30 December" (`dayPhrase` in `packages/core/src/calendar.ts`, tested). The date given to Claude stays exact.
+7. **Phone Today missed new cards** on first open: it loaded the cards at the same time as the calendar, but
+   loading the calendar is what makes the day's new cards. Now the calendar first, then the cards. The phone's
+   card button said "No"; now "Not now", as on the web. The phone's request helper no longer fails when its
+   secure storage can't be read (only happens in the web preview).
+8. **Brain status (`/api/brain`) now makes one small tool call on each Claude shift**, so once the Gateway has
+   credit it shows whether tool rounds work through it ("tool call worked").
+
+Not changed, on purpose: breaks are always suggested, never done silently (owner's decision); the extra
+Google look-up when adding an event (one small call, worth it to avoid duplicates).
+
+### Exact next step
+
+1. Owner: review and say whether to merge pull request #1.
+2. **Before or right after merging, apply migration 0004 to the Neon database** (project "aidra",
+   `fancy-river-46135386`) and record it in `drizzle.__drizzle_migrations`, as for 0000–0003. The code works
+   without it (it just can't stop same-moment duplicates), so the order doesn't matter, but don't forget it.
+3. Then: the Activity page with Undo (design on the canvas first).
+
+### Broken, half-finished or untested
+
+- **Not tried with the real Claude yet**: the AI Gateway refuses until a card is added in Vercel. After that,
+  open `/api/brain` (should say "tool call worked"), then try on the live site: "Add gym tomorrow at 7am",
+  "Move it to 6pm", "Cancel it", and one with a guest.
+- The phone Today tab was tested in a phone-sized browser (the app's web preview with the signed-in user's
+  token added to its requests), not on a real phone. In that preview the sign-in library logs one harmless
+  error ("getValueWithKeyAsync is not a function"), because phones have secure storage and browsers don't.
+- The same-moment duplicate fix was seen working in the browser, but no automated test reproduces the race
+  reliably (five simultaneous calls in the e2e test didn't trigger it even without the fix), so none was added.
+- A clash suggestion picks the start of the free gap nearest the planned time ("16:15" when 16:30 would be
+  nearer); this was already so on main.
+
+### Commands
+
+```bash
+pnpm install
+pnpm typecheck && pnpm test && pnpm --filter @aidra/web build   # 70 tests
+```
+
+End-to-end tests (local PostgreSQL on port 5433 with migrations 0000–0004, fake Google and fake AI): see
+`docs/TESTING.md` — `api-e2e.mjs` 25 (demo mode), `calendar-e2e.mjs` 31, `assistant-calendar-e2e.mjs` 21,
+`brain-e2e.mjs` 10. All passed on this branch on 22 December.
+
+## Previous session (Claude Duet, building the four parts)
 
 - **Date:** 22 December 2026 (Claude Duet session, in the cloud)
 - **Branch:** `duet/aidra-calendar-actions-33dykk` (not merged; a pull request into `main` is open for review)
@@ -11,7 +84,7 @@ Read this first. Update it at the end of every session (see "Handoff rule" in `C
   (https://claude.ai/artifact/BAFgfCzG9YfKgZAsNHwZZV) was **not** updated this session: tick
   "Create, move and cancel events by voice or text with Aidra" there too.
 
-### Check of the work up to 19 December (before building)
+#### Check of the work up to 19 December (before building)
 
 - `pnpm install`, `pnpm typecheck`, `pnpm test` (49 tests) and the web build all passed on `main` (`c321c25`).
 - End-to-end tests run locally: `calendar-e2e.mjs` 22 of 22, `brain-e2e.mjs` 9 of 9, `api-e2e.mjs` all passed
@@ -19,7 +92,7 @@ Read this first. Update it at the end of every session (see "Handoff rule" in `C
 - One thing off-plan, fixed on this branch: Aidra's instructions (`packages/core/src/assistant.ts`) still told
   it "you are not yet connected to the user's calendar", even for users whose Google Calendar is connected.
 
-### What was done
+#### What was done
 
 - **Aidra can add, move and cancel calendar events when asked** (part 1.1).
   - `packages/core/src/calendar-tools.ts`: the four calendar tools Claude is given (`list_events`,
@@ -57,14 +130,14 @@ Read this first. Update it at the end of every session (see "Handoff rule" in `C
   After you decline a card, asking again makes a new one (`askUser(..., "while-open")`); Aidra's own clash and
   break suggestions still ask only once ever.
 
-### Where it stopped, and the exact next step
+#### Where it stopped, and the exact next step
 
 Part 1.1 (Calendar). Next: the **Activity page with Undo** (`actions` table already stores undo data for every
 change, including the ones Aidra makes when asked). It is a new screen, so per CLAUDE.md design it on the canvas
 and get the owner's OK first. After that: a **focus hours setting** (Aidra keeps focus time each week by itself;
 also needs a design), and declining invites that land on focus time (needs invite-reply tools).
 
-### Broken, half-finished or untested
+#### Broken, half-finished or untested
 
 - **Not tried with the real Claude yet.** The tool path was tested with the fake AI only, because the live AI
   still runs in demo mode until the owner adds a card on the Vercel AI Gateway page. Once it's on, try on the
@@ -85,7 +158,7 @@ also needs a design), and declining invites that land on focus time (needs invit
 - Still open from before: signed-in phone Today screen untested on a real phone; GitHub Actions CI run never
   confirmed; push notifications need an Expo access token; email verification and password reset need a domain.
 
-### Commands
+#### Commands
 
 ```bash
 pnpm install

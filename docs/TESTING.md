@@ -95,5 +95,7 @@ DATABASE_URL=postgresql://postgres@127.0.0.1:5433/aidra_test BETTER_AUTH_SECRET=
 node scripts/brain-e2e.mjs
 ```
 
-The test switch (`AIDRA_TEST_AI_URL`) only works against a local database. Wait a minute between runs:
+The test switch (`AIDRA_TEST_AI_URL`) only works against a local database. The fake AI makes the real API's checks on
+a tool conversation: it refuses a request whose history has tool calls but no tools, and one whose signed
+thinking blocks came back changed or after the system prompt, tools or earlier messages changed. Wait a minute between runs:
 a brain that failed rests for 60 seconds.

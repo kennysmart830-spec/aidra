@@ -121,7 +121,7 @@ The ground everything else stands on: accounts, brand, screens, code, sign-in, a
 
 **Done when:** you can ask Aidra something by voice and by text, on web and phone, and get a clear spoken answer.
 
-**Tested:** brain shifts test against a fake AI service, 9 of 9 checks (Claude answers; Claude cut off halfway and the backup finished the same sentence; failed brain rests; all down gives a demo reply; OpenRouter covers the Gateway; status lists every shift). End-to-end API test, 25 of 25 checks passed (see `docs/TESTING.md`), including 20 simultaneous changes and a change reaching another device in 1.5 seconds; browser test: a card approved on one device disappeared on the other.
+**Tested:** brain shifts test against a fake AI service, 10 of 10 checks (Claude answers; Claude cut off halfway and the backup finished the same sentence; failed brain rests; all down gives a demo reply; OpenRouter covers the Gateway; status lists every shift and checks Claude's tool round trip). End-to-end API test, 25 of 25 checks passed (see `docs/TESTING.md`), including 20 simultaneous changes and a change reaching another device in 1.5 seconds; browser test: a card approved on one device disappeared on the other.
 
 ## Phase 1: MVP, "your day, handled"
 
@@ -145,7 +145,7 @@ The first version people use every day: calendar, inbox, reminders, calls and a 
 
 **Done when:** you run a full week of your real calendar through Aidra without opening Google Calendar.
 
-**Tested:** 14 calendar-rule tests and 14 calendar-tool tests; calendar end-to-end test against a fake Google Calendar, 31 of 31 checks, including breaks, focus blocks and repeat requests (runs at any hour) (`apps/web/scripts/calendar-e2e.mjs`); asking Aidra to add, move and cancel events and add focus time, without doing the same change twice, 19 of 19 checks (`apps/web/scripts/assistant-calendar-e2e.mjs`); browser test of Today: clash card approved, event moved, page refreshed.
+**Tested:** 17 calendar-rule tests and 14 calendar-tool tests; calendar end-to-end test against a fake Google Calendar, 31 of 31 checks, including breaks, focus blocks and repeat requests (runs at any hour) (`apps/web/scripts/calendar-e2e.mjs`); asking Aidra to add, move and cancel events and add focus time, without doing the same change twice, 21 of 21 checks, against a fake AI that makes the real API's checks on tool rounds (`apps/web/scripts/assistant-calendar-e2e.mjs`); browser test of Today on web (signed in, 22 Dec): break and clash cards shown once each, focus block shown as protected and never trimmed, break approved; the phone Today tab signed in, in a phone-sized browser (web preview of the app), with the same cards, approval and focus block.
 
 ### 1.2 Inbox
 
