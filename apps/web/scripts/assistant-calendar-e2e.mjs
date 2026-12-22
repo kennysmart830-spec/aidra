@@ -70,6 +70,14 @@ reply = await say(token, tool("create_event", { title: "Lunch with Ada", start: 
 check("an event with a guest waits for your OK", reply.includes("waiting_for_approval"), reply.slice(0, 160));
 check("…as a Needs you card", (await needsYouTitles()).includes("Add Lunch with Ada with ada@example.com?"));
 
+// 3b. The same requests sent twice don't make the change twice
+const postsBefore = (await (await google("/__log")).json()).filter((l) => l.startsWith("POST /calendars/primary/events")).length;
+reply = await say(token, tool("create_event", { title: "Focus time", start: `${tomorrow}T10:00`, duration_minutes: 60 }));
+const postsAfter = (await (await google("/__log")).json()).filter((l) => l.startsWith("POST /calendars/primary/events")).length;
+check("adding the same event again changes nothing", reply.includes('"status":"already_done"') && postsAfter === postsBefore, reply.slice(0, 160));
+reply = await say(token, tool("create_event", { title: "Lunch with Ada", start: `${tomorrow}T12:30`, attendees: ["ada@example.com"] }));
+check("asking again for a change that waits makes no second card", reply.includes("already_waiting_for_approval") && (await needsYouTitles()).filter((t) => t === "Add Lunch with Ada with ada@example.com?").length === 1, reply.slice(0, 160));
+
 // 4. Moving a private event keeps its length
 reply = await say(token, tool("move_event", { event_id: "gym", start: `${tomorrow}T18:00` }));
 const gym = await (await google("/calendars/primary/events/gym")).json();

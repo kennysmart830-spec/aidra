@@ -39,6 +39,7 @@ function calendarLines(calendar: AssistantProfile["calendar"]): string[] {
       "- Times you give the tools are in the user's time zone. Only invite email addresses the user gave you.",
       "- When the user wants focus time (time kept free for deep work), add it with create_event and focus set to true. Focus blocks are private and protected: never move or cancel one unless the user asks.",
       "- Each tool result says whether the change was made or is waiting in Needs you for the user's approval. Report exactly that; never say a change is done when it is waiting.",
+      "- If a result says the change was already made or is already waiting, say so in a few words; nothing new happened, so don't call the tool again.",
       "- You are not yet connected to the user's email, phone, bank or bookings. When a request needs one of these, say what you will do once it is connected, and still help as far as you can (for example, draft the email).",
     ];
   if (calendar === "unavailable")

@@ -3,9 +3,11 @@ import {
   affectsOthers,
   autonomyFor,
   backToBack,
+  changeKey,
   clockTime,
   dayBounds,
   findClashes,
+  findSameEvent,
   freeSlots,
   localDate,
   suggestBuffer,
@@ -28,8 +30,8 @@ export type Proposal =
   | { kind: "calendar.cancel"; key?: string; eventId: string; title: string };
 
 export type Outcome =
-  | { done: true; summary: string; event?: CalEvent }
-  | { done: false; needsYouId: string; title: string };
+  | { done: true; summary: string; event?: CalEvent; /** Nothing changed: it was already so. */ alreadyDone?: boolean }
+  | { done: false; needsYouId: string; title: string; /** The same change was already waiting for approval. */ alreadyWaiting?: boolean };
 
 async function userContext(userId: string) {
   const [u] = await db
@@ -47,15 +49,40 @@ async function logAction(userId: string, kind: ActionKind, summary: string, undo
   await appendSyncEvent(userId, { entity: "event", entityId: "calendar", op: "upsert", data: { changedAt: new Date().toISOString() } }, null);
 }
 
-/** Puts a proposal in "Needs you" (once per key) and tells every device. */
+/** An open "Needs you" card for the proposal with this key, if there is one. */
+async function openCard(userId: string, key: string) {
+  const [row] = await db
+    .select({ id: schema.needsYou.id, title: schema.needsYou.title })
+    .from(schema.needsYou)
+    .where(
+      and(
+        eq(schema.needsYou.userId, userId),
+        eq(schema.needsYou.status, "open"),
+        sql`${schema.needsYou.proposal}->>'key' = ${key}`,
+      ),
+    )
+    .limit(1);
+  return row;
+}
+
+/**
+ * Puts a proposal in "Needs you" and tells every device. With a key, it is
+ * asked once: `once: "ever"` (Aidra's own suggestions) never asks again, even
+ * after a decline; `once: "while-open"` (changes the user asked for) only
+ * avoids a second card while the first is still waiting.
+ */
 export async function askUser(
   userId: string,
   actionKind: ActionKind,
   title: string,
   detail: string,
   proposal: Proposal,
+  once: "ever" | "while-open" = "ever",
 ): Promise<string> {
-  if (proposal.key) {
+  if (proposal.key && once === "while-open") {
+    const existing = await openCard(userId, proposal.key);
+    if (existing) return existing.id;
+  } else if (proposal.key) {
     const [existing] = await db
       .select({ id: schema.needsYou.id })
       .from(schema.needsYou)
@@ -130,16 +157,42 @@ export async function requestCalendarChange(
   proposal: Proposal,
   ask: { title: string; detail: string },
 ): Promise<Outcome> {
-  const { autonomy } = await userContext(userId);
+  const { autonomy, timeZone } = await userContext(userId);
+  // The same request twice (a resent message, or Aidra asking twice) must not change the calendar twice.
+  const key = changeKey(proposal);
+  const waiting = await openCard(userId, key);
+  if (waiting) return { done: false, needsYouId: waiting.id, title: waiting.title, alreadyWaiting: true };
+
   let others: boolean;
-  if (proposal.kind === "calendar.create") others = (proposal.event.attendees?.length ?? 0) > 0;
-  else others = affectsOthers(await getEvent(userId, proposal.eventId));
+  if (proposal.kind === "calendar.create") {
+    const e = proposal.event;
+    const same = findSameEvent(await listEvents(userId, { start: new Date(e.start), end: new Date(e.end) }), e);
+    if (same)
+      return {
+        done: true,
+        alreadyDone: true,
+        event: same,
+        summary: `${same.title} is already on your calendar at ${clockTime(same.start, timeZone)} on ${localDate(same.start, timeZone)}`,
+      };
+    others = (e.attendees?.length ?? 0) > 0;
+  } else {
+    const event = await getEvent(userId, proposal.eventId);
+    if (proposal.kind === "calendar.cancel" && event.cancelled)
+      return { done: true, alreadyDone: true, summary: `${event.title} is already cancelled` };
+    if (
+      proposal.kind === "calendar.move" &&
+      event.start.getTime() === new Date(proposal.start).getTime() &&
+      event.end.getTime() === new Date(proposal.end).getTime()
+    )
+      return { done: true, alreadyDone: true, event, summary: `${event.title} is already at ${clockTime(event.start, timeZone)}` };
+    others = affectsOthers(event);
+  }
   const kind: ActionKind = others ? "change_calendar_shared" : "change_calendar_self";
   if (autonomyFor(kind, autonomy) === "do") {
     const result = await execute(userId, proposal);
     return { done: true, ...result };
   }
-  const id = await askUser(userId, kind, ask.title, ask.detail, proposal);
+  const id = await askUser(userId, kind, ask.title, ask.detail, { ...proposal, key }, "while-open");
   return { done: false, needsYouId: id, title: ask.title };
 }
 

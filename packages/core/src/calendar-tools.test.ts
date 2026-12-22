@@ -3,7 +3,9 @@ import { assistantSystemPrompt } from "./assistant";
 import {
   CALENDAR_TOOLS,
   cancelAsk,
+  changeKey,
   eventForTool,
+  findSameEvent,
   isCalendarTool,
   parseCreateInput,
   parseListInput,
@@ -122,5 +124,23 @@ describe("calendar tools", () => {
     expect(assistantSystemPrompt({ ...base, calendar: "tools" })).toContain("list_events first");
     expect(assistantSystemPrompt({ ...base, calendar: "tools" })).toContain("never say a change is done when it is waiting");
     expect(assistantSystemPrompt({ ...base, calendar: "unavailable" })).toContain("can't reach the calendar just now");
+  });
+
+  it("recognises the same change asked for twice", () => {
+    const a = changeKey({ kind: "calendar.create", event: { title: "Lunch", start: "2027-01-14T12:00:00.000Z", end: "2027-01-14T13:00:00Z", attendees: ["b@x.com", "A@x.com"] } });
+    const b = changeKey({ kind: "calendar.create", event: { title: " lunch ", start: "2027-01-14T12:00:00Z", end: "2027-01-14T13:00:00.000Z", attendees: ["a@x.com", "b@x.com"] } });
+    expect(a).toBe(b);
+    expect(changeKey({ kind: "calendar.create", event: { title: "Lunch", start: "2027-01-14T12:00:00Z", end: "2027-01-14T13:00:00Z" } })).not.toBe(a);
+    expect(changeKey({ kind: "calendar.move", eventId: "e1", start: "2027-01-14T12:00:00Z", end: "2027-01-14T13:00:00Z" })).not.toBe(
+      changeKey({ kind: "calendar.move", eventId: "e1", start: "2027-01-14T14:00:00Z", end: "2027-01-14T15:00:00Z" }),
+    );
+    expect(changeKey({ kind: "calendar.cancel", eventId: "e1" })).toBe("ask:cancel:e1");
+  });
+
+  it("finds an event that is already on the calendar", () => {
+    const events = [{ id: "x", title: "Dentist", start: new Date("2027-01-14T10:00:00Z"), end: new Date("2027-01-14T10:30:00Z") }];
+    expect(findSameEvent(events, { title: "dentist", start: "2027-01-14T10:00:00.000Z", end: "2027-01-14T10:30:00.000Z" })?.id).toBe("x");
+    expect(findSameEvent(events, { title: "Dentist", start: "2027-01-14T11:00:00.000Z", end: "2027-01-14T11:30:00.000Z" })).toBeUndefined();
+    expect(findSameEvent(events, { title: "Gym", start: "2027-01-14T10:00:00.000Z", end: "2027-01-14T10:30:00.000Z" })).toBeUndefined();
   });
 });

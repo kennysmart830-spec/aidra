@@ -23,6 +23,8 @@ export interface CalEvent {
   organizerSelf?: boolean;
   /** A focus block Aidra added and protects: when something clashes with it, Aidra moves the other event. */
   focus?: boolean;
+  /** Already cancelled (Google still returns a cancelled event for a while when asked for it by id). */
+  cancelled?: boolean;
 }
 
 export interface Interval {

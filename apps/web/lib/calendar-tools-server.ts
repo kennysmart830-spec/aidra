@@ -27,7 +27,14 @@ export interface ToolRun {
 }
 
 function outcomeResult(outcome: Outcome): ToolRun {
+  if (outcome.done && outcome.alreadyDone)
+    return { result: JSON.stringify({ status: "already_done", summary: `Nothing changed: ${outcome.summary}` }), isError: false };
   if (outcome.done) return { result: JSON.stringify({ status: "done", summary: outcome.summary }), isError: false, acted: outcome.summary };
+  if (outcome.alreadyWaiting)
+    return {
+      result: JSON.stringify({ status: "already_waiting_for_approval", summary: `Already waiting in Needs you: ${outcome.title}` }),
+      isError: false,
+    };
   return {
     result: JSON.stringify({
       status: "waiting_for_approval",

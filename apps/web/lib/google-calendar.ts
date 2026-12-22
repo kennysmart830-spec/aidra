@@ -103,6 +103,7 @@ export function fromGoogle(e: GoogleEvent): CalEvent {
     meetingLink: e.hangoutLink ?? video,
     organizerSelf: e.organizer?.self ?? true,
     ...(e.extendedProperties?.private?.aidra === "focus" ? { focus: true } : {}),
+    ...(e.status === "cancelled" ? { cancelled: true } : {}),
     attendees: e.attendees?.map((a) => ({
       email: a.email,
       name: a.displayName,

@@ -265,3 +265,35 @@ export function eventForTool(e: CalEvent, timeZone: string) {
     ...(e.location ? { location: e.location } : {}),
   };
 }
+
+/** The parts of a calendar change that decide whether two requests are the same change. */
+export type ChangeRequest =
+  | { kind: "calendar.create"; event: { title: string; start: string; end: string; attendees?: string[] } }
+  | { kind: "calendar.move"; eventId: string; start: string; end: string }
+  | { kind: "calendar.cancel"; eventId: string };
+
+/**
+ * A fingerprint of a change, so the same request sent twice (a resent message,
+ * or the assistant asking twice) is recognised and not carried out twice.
+ */
+export function changeKey(change: ChangeRequest): string {
+  const t = (iso: string) => new Date(iso).toISOString();
+  if (change.kind === "calendar.create") {
+    const e = change.event;
+    const guests = [...(e.attendees ?? [])].map((a) => a.toLowerCase()).sort().join(",");
+    return `ask:create:${e.title.trim().toLowerCase()}:${t(e.start)}:${t(e.end)}:${guests}`;
+  }
+  if (change.kind === "calendar.move") return `ask:move:${change.eventId}:${t(change.start)}:${t(change.end)}`;
+  return `ask:cancel:${change.eventId}`;
+}
+
+/** An event already on the calendar that is the one being added (same title, same start and end). */
+export function findSameEvent(
+  events: readonly CalEvent[],
+  wanted: { title: string; start: string; end: string },
+): CalEvent | undefined {
+  const title = wanted.title.trim().toLowerCase();
+  const start = new Date(wanted.start).getTime();
+  const end = new Date(wanted.end).getTime();
+  return events.find((e) => e.title.trim().toLowerCase() === title && e.start.getTime() === start && e.end.getTime() === end);
+}

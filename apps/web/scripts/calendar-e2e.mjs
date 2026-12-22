@@ -93,6 +93,10 @@ check("moving a shared meeting asks first", move.done === false);
 await me(`/api/needs-you/${move.needsYouId}`, { method: "POST", body: JSON.stringify({ decision: "decline" }) });
 log = await (await google("/__log")).json();
 check("declining leaves the meeting untouched", !log.some((l) => l.startsWith("PATCH /calendars/primary/events/review")));
+const again = await (await me("/api/calendar/events/review", { method: "PATCH", body: JSON.stringify({ start: at(21, 0), end: at(22, 0) }) })).json();
+const twice = await (await me("/api/calendar/events/review", { method: "PATCH", body: JSON.stringify({ start: at(21, 0), end: at(22, 0) }) })).json();
+check("after a decline, asking again makes a new card, but only one", again.done === false && again.needsYouId !== move.needsYouId && twice.needsYouId === again.needsYouId && twice.alreadyWaiting === true);
+await me(`/api/needs-you/${again.needsYouId}`, { method: "POST", body: JSON.stringify({ decision: "decline" }) });
 
 // 6. Cancel your own event: done at once, nobody emailed
 const cancel = await (await me(`/api/calendar/events/${soloBody.event.id}`, { method: "DELETE" })).json();

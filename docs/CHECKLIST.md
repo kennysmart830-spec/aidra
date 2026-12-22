@@ -145,7 +145,7 @@ The first version people use every day: calendar, inbox, reminders, calls and a 
 
 **Done when:** you run a full week of your real calendar through Aidra without opening Google Calendar.
 
-**Tested:** 10 calendar-rule tests and 11 calendar-tool tests; asking Aidra to add, move and cancel events and add focus time, 17 of 17 checks (`apps/web/scripts/assistant-calendar-e2e.mjs`); calendar end-to-end now 30 checks with breaks and focus blocks; calendar end-to-end test against a fake Google Calendar, 22 of 22 checks (now runs at any hour) (`apps/web/scripts/calendar-e2e.mjs`); browser test of Today: clash card approved, event moved, page refreshed.
+**Tested:** 14 calendar-rule tests and 14 calendar-tool tests; calendar end-to-end test against a fake Google Calendar, 31 of 31 checks, including breaks, focus blocks and repeat requests (runs at any hour) (`apps/web/scripts/calendar-e2e.mjs`); asking Aidra to add, move and cancel events and add focus time, without doing the same change twice, 19 of 19 checks (`apps/web/scripts/assistant-calendar-e2e.mjs`); browser test of Today: clash card approved, event moved, page refreshed.
 
 ### 1.2 Inbox
 

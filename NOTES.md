@@ -35,7 +35,7 @@ Read this first. Update it at the end of every session (see "Handoff rule" in `C
     calendar, Aidra does **not** hand over to the next brain (it could make the change twice); it says what it did.
   - `packages/core/src/assistant.ts`: instructions now depend on the calendar ("tools", "unavailable",
     "not connected"), and say never to report a waiting change as done.
-- New end-to-end test `apps/web/scripts/assistant-calendar-e2e.mjs` (now 17 of 17), with the fake AI taught to ask
+- New end-to-end test `apps/web/scripts/assistant-calendar-e2e.mjs` (now 19 of 19), with the fake AI taught to ask
   for a tool (`scripts/fake-ai.mjs`). Steps in `docs/TESTING.md`.
 - **Back-to-back meetings: Aidra suggests a short break** (second part of this session).
   `suggestBuffer()` in `packages/core/src/calendar.ts` (tested): 5 minutes, or 10 after a meeting of an hour or
@@ -48,7 +48,14 @@ Read this first. Update it at the end of every session (see "Handoff rule" in `C
 - **Protected focus blocks, first version.** `create_event` takes `focus: true`; the event is marked privately on
   Google (`extendedProperties.private.aidra = "focus"`), shows "Protected by Aidra" on Today (matches the design),
   can't have guests, and when something clashes with it Aidra proposes moving the other event. Undo data keeps
-  the mark. `calendar-e2e.mjs` is now 30 checks (breaks and focus blocks added).
+  the mark. `calendar-e2e.mjs` is now 31 checks (breaks, focus blocks and the duplicate check added).
+- **Duplicate check** (third part): asking for the same add, move or cancel twice (a resent message, or Aidra
+  asking twice) no longer changes the calendar twice. In `requestCalendarChange()`: if the same change is already
+  waiting in "Needs you", it returns that card (`alreadyWaiting`); adding an event that is already there (same
+  title, start and end), moving an event to where it already is, or cancelling one Google already shows as
+  cancelled changes nothing (`alreadyDone`). Fingerprint: `changeKey()` in `packages/core/src/calendar-tools.ts`.
+  After you decline a card, asking again makes a new one (`askUser(..., "while-open")`); Aidra's own clash and
+  break suggestions still ask only once ever.
 
 ### Where it stopped, and the exact next step
 
@@ -64,10 +71,11 @@ also needs a design), and declining invites that land on focus time (needs invit
   live site: "Add gym tomorrow at 7am", "Move it to 6pm", "Cancel it", and one with a guest (should land in
   Needs you).
 - Voice: the phone has no voice input yet, so "by voice" will use this same path once voice is built.
-- If the person sends the same request twice, Aidra may add the event twice (no duplicate check yet).
+- Duplicate check limits: two identical requests at the very same moment could both get through (no database
+  lock), and an event added with a slightly different title or time counts as a new one.
 - Focus time is only "protected" by Aidra's own suggestions: Google can still accept a meeting invite over it.
-- In this cloud session the work went onto the same branch as the first part (the session may push only to
-  this branch), so the one pull request holds all three parts, in separate commits.
+- In this cloud session all the work went onto the same branch as the first part (the session may push only to
+  this branch), so the one pull request holds all four parts, in separate commits.
 - Still open from before: signed-in phone Today screen untested on a real phone; GitHub Actions CI run never
   confirmed; push notifications need an Expo access token; email verification and password reset need a domain.
 
@@ -81,5 +89,5 @@ pnpm dev:mobile   # phone app with Expo (EXPO_OFFLINE=1 if api.expo.dev is unrea
 ```
 
 End-to-end tests (local PostgreSQL on port 5433, fake Google and fake AI services): see `docs/TESTING.md`
-— `apps/web/scripts/api-e2e.mjs` (25 checks, demo mode only), `calendar-e2e.mjs` (30), `brain-e2e.mjs` (9),
-`assistant-calendar-e2e.mjs` (17).
+— `apps/web/scripts/api-e2e.mjs` (25 checks, demo mode only), `calendar-e2e.mjs` (31), `brain-e2e.mjs` (9),
+`assistant-calendar-e2e.mjs` (19).
