@@ -113,7 +113,7 @@ export const AUDIT_TOOLS: readonly ToolDefinition[] = [
   {
     name: "time_audit",
     description:
-      "Where the user's last 7 days went, from the calendar: meeting hours and count, focus hours, meetings with other people, back-to-back meetings, the busiest day, and meeting hours outside 09:00-18:00 on weekdays. Give 3 plain findings and one change that would win back time.",
+      "Where the user's last 7 days went, from the calendar: meeting hours (events with other people; overlaps counted once) and count, focus hours, solo blocks (events with nobody else), back-to-back meetings, the busiest day, and meeting time on weekdays outside the working hours it names. Give 3 plain findings and one change that would win back time.",
     input_schema: { type: "object", properties: {} },
   },
 ];
