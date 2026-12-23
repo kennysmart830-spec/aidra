@@ -19,29 +19,43 @@ describe("undo for 24 hours", () => {
 
   it("reads every kind of stored plan, and refuses malformed ones", () => {
     expect(parseUndo({ kind: "task.reopen", taskId: "t1" })).toEqual({ kind: "task.reopen", taskId: "t1" });
-    expect(parseUndo({ kind: "calendar.cancel", eventId: "abc123" })).toEqual({ kind: "calendar.cancel", eventId: "abc123" });
-    expect(parseUndo({ kind: "calendar.move", eventId: "e1", start: "2027-01-14T10:00:00Z", end: "2027-01-14T11:00:00Z" })?.kind).toBe("calendar.move");
-    expect(parseUndo({ kind: "calendar.move", eventId: "e1", start: "2027-01-14T11:00:00Z", end: "2027-01-14T10:00:00Z" })).toBeNull();
-    expect(parseUndo({ kind: "reminder.restore", reminderId: "r1", remindAt: "2027-01-14T09:00:00Z", done: false })?.kind).toBe("reminder.restore");
-    expect(parseUndo({ kind: "reminder.restore", reminderId: "r1", remindAt: "soon", done: false })).toBeNull();
+    const after = { start: "2027-01-14T12:00:00Z", end: "2027-01-14T13:00:00Z" };
+    expect(parseUndo({ kind: "calendar.cancel", eventId: "abc123", after })).toEqual({ kind: "calendar.cancel", eventId: "abc123", after });
+    expect(parseUndo({ kind: "calendar.move", eventId: "e1", start: "2027-01-14T10:00:00Z", end: "2027-01-14T11:00:00Z", after })?.kind).toBe("calendar.move");
+    expect(parseUndo({ kind: "calendar.move", eventId: "e1", start: "2027-01-14T11:00:00Z", end: "2027-01-14T10:00:00Z", after })).toBeNull();
+    const rAfter = { remindAt: "2027-01-14T10:00:00Z", done: false };
+    expect(parseUndo({ kind: "reminder.restore", reminderId: "r1", remindAt: "2027-01-14T09:00:00Z", done: false, after: rAfter })?.kind).toBe("reminder.restore");
+    expect(parseUndo({ kind: "reminder.restore", reminderId: "r1", remindAt: "soon", done: false, after: rAfter })).toBeNull();
+    expect(parseUndo({ kind: "reminder.delete", reminderId: "r1", after: { remindAt: "2027-01-14T10:00:00Z" } })?.kind).toBe("reminder.delete");
     expect(parseUndo({ kind: "task.delete", taskId: "../../etc" })).toBeNull();
     expect(parseUndo({ kind: "drop.tables" })).toBeNull();
     expect(parseUndo("task.delete")).toBeNull();
     expect(parseUndo(null)).toBeNull();
   });
 
-  it("keeps a cancelled event's guests and focus mark, dropping anything odd", () => {
+  it("offers no Undo for plans recorded without the state the action left (it couldn't tell a later change)", () => {
+    expect(parseUndo({ kind: "calendar.cancel", eventId: "abc123" })).toBeNull();
+    expect(parseUndo({ kind: "calendar.move", eventId: "e1", start: "2027-01-14T10:00:00Z", end: "2027-01-14T11:00:00Z" })).toBeNull();
+    expect(parseUndo({ kind: "reminder.delete", reminderId: "r1" })).toBeNull();
+    expect(parseUndo({ kind: "reminder.restore", reminderId: "r1", remindAt: "2027-01-14T09:00:00Z", done: false })).toBeNull();
+    // Tasks need nothing more: their status says whether they changed.
+    expect(parseUndo({ kind: "task.delete", taskId: "t1" })?.kind).toBe("task.delete");
+  });
+
+  it("keeps a cancelled event's id, guests and focus mark, dropping anything odd", () => {
     const plan = parseUndo({
       kind: "calendar.create",
+      eventId: "ev1",
       event: { title: "Board", start: "2027-01-14T10:00:00Z", end: "2027-01-14T11:00:00Z", attendees: ["a@x.com", 5, "nobody"], focus: "yes", extra: 1 },
     });
-    expect(plan).toEqual({ kind: "calendar.create", event: { title: "Board", start: "2027-01-14T10:00:00Z", end: "2027-01-14T11:00:00Z", attendees: ["a@x.com"] } });
+    expect(plan).toEqual({ kind: "calendar.create", eventId: "ev1", event: { title: "Board", start: "2027-01-14T10:00:00Z", end: "2027-01-14T11:00:00Z", attendees: ["a@x.com"] } });
   });
 
   it("knows when undoing reaches other people", () => {
     expect(undoNotifiesOthers({ kind: "task.delete", taskId: "t" }, false)).toBe(false);
-    expect(undoNotifiesOthers({ kind: "calendar.cancel", eventId: "e" }, false)).toBe(false);
-    expect(undoNotifiesOthers({ kind: "calendar.cancel", eventId: "e" }, true)).toBe(true);
+    const after = { start: "2027-01-14T10:00:00Z", end: "2027-01-14T11:00:00Z" };
+    expect(undoNotifiesOthers({ kind: "calendar.cancel", eventId: "e", after }, false)).toBe(false);
+    expect(undoNotifiesOthers({ kind: "calendar.cancel", eventId: "e", after }, true)).toBe(true);
     expect(undoNotifiesOthers({ kind: "calendar.create", event: { title: "B", start: "2027-01-14T10:00:00Z", end: "2027-01-14T11:00:00Z", attendees: ["a@x.com"] } }, false)).toBe(true);
   });
 });

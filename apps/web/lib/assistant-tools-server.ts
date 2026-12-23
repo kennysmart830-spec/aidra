@@ -58,7 +58,7 @@ async function runTool(userId: string, timeZone: string, name: string, input: Re
         const r = await createReminder(userId, { title: req.title, ...(req.at ? { remindAt: req.at } : {}), ...(req.repeat ? { repeat: req.repeat } : {}), urgent: req.urgent }, now);
         if (!r) return problem("That repeat rule has no times left.");
         const summary = `Reminder set: ${r.title}, ${r.repeatText ?? when(new Date(r.remindAt))}${r.heldForQuietHours ? ` (it falls in your sleeping hours, so it will come at ${when(new Date(r.deliverAt))})` : ""}`;
-        return ok({ status: "done", summary, reminder: r }, summary, { kind: "reminder.delete", reminderId: r.id });
+        return ok({ status: "done", summary, reminder: r }, summary, { kind: "reminder.delete", reminderId: r.id, after: { remindAt: r.remindAt } });
       }
       case "list_reminders": {
         const list = await listReminders(userId, now);
@@ -70,7 +70,11 @@ async function runTool(userId: string, timeZone: string, name: string, input: Re
         const before = await reminderBefore(userId, req.id);
         const r = await snoozeReminder(userId, req.id, req.option, now);
         const summary = `Snoozed ${r.title} until ${when(new Date(r.remindAt))}`;
-        return ok({ status: "done", summary }, summary, before ? { kind: "reminder.restore", reminderId: req.id, remindAt: before.remindAt.toISOString(), done: false } : undefined);
+        return ok(
+          { status: "done", summary },
+          summary,
+          before ? { kind: "reminder.restore", reminderId: req.id, remindAt: before.remindAt.toISOString(), done: false, after: { remindAt: r.remindAt, done: false } } : undefined,
+        );
       }
       case "complete_reminder": {
         const id = typeof input.reminder_id === "string" ? input.reminder_id.trim() : "";
@@ -78,7 +82,19 @@ async function runTool(userId: string, timeZone: string, name: string, input: Re
         const before = await reminderBefore(userId, id);
         const r = await completeReminder(userId, id, now);
         const summary = r.done ? "Reminder done" : `Done for now; next time ${when(new Date(r.next!.remindAt))}`;
-        return ok({ status: "done", summary }, summary, before ? { kind: "reminder.restore", reminderId: id, remindAt: before.remindAt.toISOString(), done: false } : undefined);
+        return ok(
+          { status: "done", summary },
+          summary,
+          before
+            ? {
+                kind: "reminder.restore",
+                reminderId: id,
+                remindAt: before.remindAt.toISOString(),
+                done: false,
+                after: r.done ? { remindAt: before.remindAt.toISOString(), done: true } : { remindAt: r.next!.remindAt, done: false },
+              }
+            : undefined,
+        );
       }
       case "add_task": {
         const req = parseTaskInput(input);

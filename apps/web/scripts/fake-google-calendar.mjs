@@ -49,7 +49,8 @@ http
     if (!e) return send(res, 404, { error: { message: "event not found" } });
     if (req.method === "GET") return send(res, 200, e);
     if (req.method === "PATCH") { Object.assign(e, json); return send(res, 200, e); }
-    if (req.method === "DELETE") { events.delete(id); return send(res, 204); }
+    // Like Google: a cancelled event is kept with status "cancelled" (and can be restored by setting it back).
+    if (req.method === "DELETE") { e.status = "cancelled"; return send(res, 204); }
     send(res, 405, { error: { message: "method" } });
   })
   .listen(port, () => console.log(`fake Google Calendar on ${port}`));

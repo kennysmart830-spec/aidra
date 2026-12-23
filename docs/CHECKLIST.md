@@ -227,7 +227,8 @@ The first version people use every day: calendar, inbox, reminders, calls and a 
 - [ ] Trust dial per person and per action; Aidra suggests raising it after 10 correct approvals (idea 4)
 - [ ] **Built** · "Needs you" stack for approvals on Today (web and phone)
 - [ ] **Built** · Activity page: everything Aidra did, and what you approved or declined in Needs you
-- [ ] **Built** · Undo on the Activity page for 24 hours (idea 5): reminders, tasks, snoozes and calendar changes; once only; asks first when it reaches other people; ends after 24 hours
+- [ ] **Built** · Undo on the Activity page for 24 hours (idea 5): reminders, tasks, snoozes and calendar changes; once only; never over a later change ("This has changed since, so I left it alone"); undoing a cancel restores the same event (guests and replies kept); asks first, on a card, when it would update other people; ends after 24 hours
+- [ ] Approve the Activity-with-Undo design (canvas board "For approval: Activity with Undo") (you)
 - [ ] Decision log: every yes and no with its reason, searchable (idea 9)
 - [ ] Face ID or PIN for sensitive actions
 - [ ] "What I know about you" page you can read and edit

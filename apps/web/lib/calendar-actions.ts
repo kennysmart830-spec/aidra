@@ -154,6 +154,7 @@ export async function execute(
     await logAction(userId, (e.attendees?.length ?? 0) > 0 ? "change_calendar_shared" : "change_calendar_self", summary, {
       kind: "calendar.cancel",
       eventId: created.id,
+      after: { start: created.start.toISOString(), end: created.end.toISOString() },
     });
     return { summary, event: created };
   }
@@ -170,6 +171,7 @@ export async function execute(
       eventId: before.id,
       start: before.start.toISOString(),
       end: before.end.toISOString(),
+      after: { start: moved.start.toISOString(), end: moved.end.toISOString() },
     });
     return { summary, event: moved };
   }
@@ -178,6 +180,8 @@ export async function execute(
   const summary = `Cancelled ${before.title}`;
   await logAction(userId, affectsOthers(before) ? "change_calendar_shared" : "change_calendar_self", summary, {
     kind: "calendar.create",
+    // Google keeps a cancelled event: Undo restores this one (same id, guests' replies kept).
+    eventId: before.id,
     event: {
       title: before.title,
       start: before.start.toISOString(),

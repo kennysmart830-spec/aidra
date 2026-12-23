@@ -113,5 +113,50 @@ check(
   `${res.status} ${JSON.stringify(fakeLog).slice(-300)}`,
 );
 
+// 7. Never over a later change: if the item changed since, Undo refuses and leaves it alone
+await say(tool("create_reminder", { title: "Changed later", at: `${tomorrow}T14:00` }));
+const changed = (await activity()).find((a) => a.summary.startsWith("Reminder set: Changed later"));
+const later = (await (await api("/api/reminders")).json()).reminders.find((x) => x.title === "Changed later");
+await api(`/api/reminders/${later.id}`, token, { method: "POST", body: JSON.stringify({ action: "snooze", option: "1h" }) }); // the user's own change
+res = await undo(changed.id);
+let body = await res.json();
+check("a reminder changed since isn't undone (plain reason)", res.status === 409 && body.error === "This has changed since, so I left it alone.", `${res.status} ${body.error}`);
+check("…the reminder is left as the user set it", (await (await api("/api/reminders")).json()).reminders.some((x) => x.id === later.id));
+check("…and Undo stays offered (nothing was used up)", Boolean((await activity()).find((a) => a.id === changed.id)?.undoUntil));
+
+await say(tool("add_task", { title: "Finished by hand" }));
+const handTask = (await activity()).find((a) => a.summary.startsWith("Task added: Finished by hand"));
+const handId = (await (await api("/api/tasks")).json()).tasks.find((t) => t.title === "Finished by hand").id;
+await api(`/api/tasks/${handId}`, token, { method: "POST", body: JSON.stringify({ action: "done" }) });
+res = await undo(handTask.id);
+check("a task finished since isn't undone", res.status === 409, String(res.status));
+
+res = await api("/api/calendar/events", calToken, {
+  method: "POST",
+  body: JSON.stringify({ title: "Moved later", start: `${tomorrow}T16:00:00Z`, end: `${tomorrow}T16:30:00Z` }),
+});
+const movedLater = (await res.json()).event;
+const addedItem = (await activity(calToken)).find((a) => a.summary.startsWith("Added Moved later"));
+await api(`/api/calendar/events/${movedLater.id}`, calToken, { method: "PATCH", body: JSON.stringify({ start: `${tomorrow}T17:00:00Z`, end: `${tomorrow}T17:30:00Z` }) });
+res = await undo(addedItem.id, calToken);
+check("an event moved since isn't removed by undoing its 'added'", res.status === 409, String(res.status));
+
+// 8. Undoing a cancel restores the same event (its id, guests and replies), not a new one
+res = await api("/api/calendar/events", calToken, {
+  method: "POST",
+  body: JSON.stringify({ title: "Bring back", start: `${tomorrow}T18:00:00Z`, end: `${tomorrow}T18:30:00Z` }),
+});
+const bringBack = (await res.json()).event;
+await api(`/api/calendar/events/${bringBack.id}`, calToken, { method: "DELETE" });
+const cancelItem = (await activity(calToken)).find((a) => a.summary === "Cancelled Bring back");
+const logBefore = (await (await fetch(fakeGoogle + "/__log", { headers: { authorization: "Bearer test-google-token" } })).json()).length;
+res = await undo(cancelItem.id, calToken);
+const newCalls = (await (await fetch(fakeGoogle + "/__log", { headers: { authorization: "Bearer test-google-token" } })).json()).slice(logBefore);
+check(
+  "undoing a cancel restores the same event (no new event, no new invitations)",
+  res.ok && newCalls.some((c) => c.startsWith(`PATCH /calendars/primary/events/${bringBack.id}`)) && !newCalls.some((c) => c.startsWith("POST /calendars/primary/events")),
+  `${res.status} ${JSON.stringify(newCalls)}`,
+);
+
 console.log(failures === 0 ? "ALL PASSED" : `${failures} FAILED`);
 process.exit(failures === 0 ? 0 : 1);
