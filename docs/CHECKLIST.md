@@ -238,7 +238,7 @@ The first version people use every day: calendar, inbox, reminders, calls and a 
 
 - [ ] **Built** · Route tasks by model: Claude Sonnet 5.5 for conversation, Claude Haiku 5.5 for sorting mail, finding promises and summaries (`packages/core/src/models.ts`)
 - [ ] **Built** · AI cost per user per day and per job, in each user's time zone, and a check for users whose last 30 days passed about $8 (the Personal plan target); internal, for your monitoring only
-- [ ] Plan allowances in the app with a usage meter and top-ups (see PRICING.md)
+- [ ] Monthly AI budget per plan, enforced from each request's recorded cost (a request starts only with $0.10 left); usage meter and top-ups (see PRICING.md)
 - [ ] Smart routing: the fast model for simple requests, the advanced one for writing and planning
 - [ ] Error alerts and uptime monitoring
 - [ ] Replies start in under 2 seconds

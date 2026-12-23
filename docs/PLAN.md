@@ -65,15 +65,18 @@ Fyxer (email), Lindy (workflow builder), Motion (AI calendar), Howie (scheduling
 Clear monthly allowances, priced so every paid user leaves at least $5 profit even at full use (owner's rule,
 22 December). Full table, costs and the Nigeria price: [PRICING.md](PRICING.md).
 
+Each plan has a monthly AI budget, enforced from each request's recorded cost and shown as a usage meter with an
+estimate in requests, so the AI cost can never pass it.
+
 | Plan | Price (web / in the phone apps) | Allowance |
 | --- | --- | --- |
-| Free | $0 | 30 requests a month, reminders, tasks, one calendar |
-| Personal | $24.99 / $27.99 | 700 requests a month, 60 voice minutes, mail and calendar, briefs |
-| Executive | $59 / $69.99 | 1,500 requests, your own voice, phone number, texts, WhatsApp, money guard, travel |
-| Team member | $15 / $17.99 a seat | 350 requests, team inbox, follow-ups |
-| Team lead | $45 / $52.99 a seat | 1,500 requests, delegation, end-of-day team report, company view |
+| Free | $0 | about 10–20 AI requests a month, reminders, tasks, one calendar |
+| Personal | $24.99 / $27.99 | about 700–1,400 requests a month, 60 voice minutes, mail and calendar, briefs |
+| Executive | $59 / $69.99 | about 1,400–2,800 requests, your own voice, phone number, texts, WhatsApp, money guard, travel |
+| Team member | $15 / $17.99 a seat | about 375–750 requests, team inbox, follow-ups |
+| Team lead | $45 / $52.99 a seat | about 1,500–3,000 requests, delegation, end-of-day team report, company view |
 | Enterprise | per company, 50+ seats | custom |
-| Nigeria Personal | ₦13,500 | 300 requests (60 advanced), 30 voice minutes |
+| Nigeria Personal | ₦13,500 | about 125–250 requests, 30 voice minutes |
 
 ## Budget (approximate)
 
