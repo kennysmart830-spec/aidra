@@ -178,7 +178,7 @@ node scripts/brain-e2e.mjs
 The test switch (`AIDRA_TEST_AI_URL`) only works against a local database. The fake AI makes the real API's checks on
 a tool conversation: it refuses a request whose history has tool calls but no tools, and one whose signed
 thinking blocks came back changed or after the system prompt, tools or earlier messages changed. Wait a minute between runs:
-a brain that failed rests for 60 seconds.
+a brain that failed rests for 60 seconds. The test also checks smart routing: a simple request goes to Claude Haiku 5.5 with thinking off, writing to Claude Sonnet 5.5, and each reply's cost is recorded under the model that answered (it reads the database from `DATABASE_URL`).
 
 ## Chatbot on the free brains (Gemini and OpenRouter), with tools
 

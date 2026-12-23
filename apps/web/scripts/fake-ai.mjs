@@ -95,7 +95,7 @@ http
     if (url.pathname === "/__log") return json(res, 200, log);
 
     if (url.pathname === "/v1/messages") {
-      log.push({ service: "claude", model: data.model, continuing: String(data.system).includes("<reply_so_far>") });
+      log.push({ service: "claude", model: data.model, continuing: String(data.system).includes("<reply_so_far>"), thinkingType: data.thinking?.type });
       if (mode.claude === "auth") return json(res, 401, { type: "error", error: { type: "authentication_error", message: "bad key" } });
       if (mode.claude === "down") return json(res, 529, { type: "error", error: { type: "overloaded_error", message: "Overloaded" } });
       // Mail sorting (a one-off, non-streamed request). Each thread gets the bucket written in its

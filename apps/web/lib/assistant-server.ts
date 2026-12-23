@@ -16,7 +16,9 @@ import {
   modelForJob,
   REST_MS,
   restUntil,
+  MODELS,
   rotatesModels,
+  routeRequest,
   shiftOrder,
   type AiJob,
   type Brain,
@@ -62,6 +64,15 @@ export function chatMayReachTrainingBrain(): boolean {
 export const TRAINING_NOTE =
   "While Aidra is in early testing, some chat messages may be answered by free AI services (Google Gemini, OpenRouter) that can use them to improve their models. Your email and calendar are never sent to them.";
 
+/** The fast model on a Claude brain: Claude Haiku 5.5 (AIDRA_MODEL_FAST overrides it). */
+function fastModelFor(brain: Brain): string {
+  const fast = process.env.AIDRA_MODEL_FAST || MODELS.haiku;
+  return brain.kind === "anthropic" ? fast : gatewayModelId(fast);
+}
+
+/** Smart routing is on unless AIDRA_SMART_ROUTING=off. */
+const smartRouting = () => process.env.AIDRA_SMART_ROUTING !== "off";
+
 /** "shifts" when at least one AI service is connected, "demo" otherwise. */
 export type BrainMode = "shifts" | "demo";
 
@@ -98,6 +109,8 @@ interface BrainInput {
   system: string;
   messages: Anthropic.MessageParam[];
   maxTokens: number;
+  /** Smart routing chose the fast model for this request (Claude brains only). */
+  fast?: boolean;
   /** Tools this reply may use, and how to run them. */
   tools?: {
     definitions: readonly Anthropic.Tool[];
@@ -148,6 +161,7 @@ async function* runClaude(brain: Brain, input: BrainInput): AsyncGenerator<strin
     outputTokens: 0,
     cacheReadTokens: 0,
   };
+  const model = input.fast ? fastModelFor(brain) : brain.model;
   try {
     for (let round = 0; ; round++) {
       // The tools stay the same on every round: Claude's thinking is tied to the
@@ -156,7 +170,7 @@ async function* runClaude(brain: Brain, input: BrainInput): AsyncGenerator<strin
       const lastRound = round >= MAX_TOOL_ROUNDS;
       const stream = client.messages.stream(
         {
-          model: brain.model,
+          model,
           max_tokens: input.maxTokens,
           system: input.system,
           messages,
@@ -166,7 +180,9 @@ async function* runClaude(brain: Brain, input: BrainInput): AsyncGenerator<strin
                 ...(lastRound ? { tool_choice: { type: "none" as const } } : {}),
               }
             : {}),
-          thinking: { type: "between_tools" },
+          // Sonnet 5.5: thinking only between tool calls. Haiku 5.5 doesn't take "between_tools"; it runs
+          // with thinking off, which it allows at effort high or lower.
+          thinking: input.fast ? { type: "disabled" } : { type: "between_tools" },
           output_config: { effort: "low" },
           cache_control: { type: "ephemeral" },
         },
@@ -186,7 +202,7 @@ async function* runClaude(brain: Brain, input: BrainInput): AsyncGenerator<strin
       const calls = final.content.filter((b): b is Anthropic.ToolUseBlock => b.type === "tool_use");
       if (final.stop_reason !== "tool_use" || calls.length === 0 || !input.tools || lastRound) {
         return {
-          model: brain.model,
+          model,
           usage,
           refused: final.stop_reason === "refusal",
           toolRounds: round,
@@ -659,6 +675,8 @@ export async function* streamReply(req: ReplyRequest): AsyncGenerator<string> {
   const privateTools = toolsFor(true);
   const publicTools = toolsFor(false);
 
+  // Simple requests go to the fast model; anything needing judgement to the advanced one.
+  const route = smartRouting() ? routeRequest(req.userText) : "advanced";
   let said = "";
   for (const brain of order) {
     const continuing = said.length > 0;
@@ -666,7 +684,9 @@ export async function* streamReply(req: ReplyRequest): AsyncGenerator<string> {
     // brain that may train on it.
     if (usedPrivateData && brain.trainsOnData) continue;
     const system = brain.trainsOnData ? publicSystem : privateSystem;
+    const claude = brain.kind === "anthropic" || brain.kind === "gateway-claude";
     const input: BrainInput = {
+      ...(claude && route === "fast" ? { fast: true } : {}),
       system: continuing ? `${system}\n\n${continuationNote(said)}` : system,
       messages: brain.trainsOnData ? publicMessages : privateMessages,
       maxTokens: MAX_TOKENS,
