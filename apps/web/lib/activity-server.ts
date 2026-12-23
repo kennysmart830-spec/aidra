@@ -13,6 +13,8 @@ export interface ActivityItem {
   at: string;
   /** "10:05 today", "16:40 yesterday". */
   when: string;
+  /** For things Aidra did: the kind of action (e.g. "create_reminder", "change_calendar_self"). */
+  source?: string;
 }
 
 /** Records something Aidra did (outside the calendar, which logs its own), and tells every device. */
@@ -27,7 +29,7 @@ export async function listActivity(userId: string, now = new Date()): Promise<Ac
   const timeZone = user?.timeZone ?? "UTC";
   const [did, decided] = await Promise.all([
     db
-      .select({ id: schema.actions.id, summary: schema.actions.summary, at: schema.actions.createdAt })
+      .select({ id: schema.actions.id, summary: schema.actions.summary, at: schema.actions.createdAt, kind: schema.actions.kind })
       .from(schema.actions)
       .where(eq(schema.actions.userId, userId))
       .orderBy(desc(schema.actions.createdAt))
@@ -41,7 +43,7 @@ export async function listActivity(userId: string, now = new Date()): Promise<Ac
   ]);
   const when = (d: Date) => `${clockTime(d, timeZone)} ${dayPhrase(d, timeZone, now)}`;
   const items: ActivityItem[] = [
-    ...did.map((a) => ({ id: a.id, kind: "did" as const, summary: a.summary, at: a.at.toISOString(), when: when(a.at) })),
+    ...did.map((a) => ({ id: a.id, kind: "did" as const, summary: a.summary, at: a.at.toISOString(), when: when(a.at), source: a.kind })),
     ...decided
       .filter((n) => n.at)
       .map((n) => ({

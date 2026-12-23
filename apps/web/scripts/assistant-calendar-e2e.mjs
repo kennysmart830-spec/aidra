@@ -60,8 +60,8 @@ check("Aidra lists tomorrow's events with their ids", reply.includes('"id":"gym"
 // the advanced model; the advanced model's request is the one with the calendar tools.
 const calls = (await (await fetch(fakeAi + "/__log")).json()).filter((c) => !String(c.model).includes("haiku"));
 check(
-  "the calendar tools are offered to Claude, with reminders and tasks (no mail tools without Gmail)",
-  calls[0]?.tools?.join(",") === "list_events,create_event,move_event,cancel_event,create_reminder,list_reminders,snooze_reminder,complete_reminder,add_task,list_tasks,complete_task",
+  "the calendar tools are offered to Claude, with reminders, tasks, the meeting brief and catch-up (no mail tools without Gmail)",
+  calls[0]?.tools?.join(",") === "list_events,create_event,move_event,cancel_event,create_reminder,list_reminders,snooze_reminder,complete_reminder,add_task,list_tasks,complete_task,meeting_brief,catch_up",
   JSON.stringify(calls[0]?.tools),
 );
 
@@ -128,7 +128,7 @@ const claudeCalls = loop.filter((c) => c.service === "claude");
 check(
   "after 6 tool rounds Aidra answers, keeping the same tools",
   claudeCalls.length === 7 &&
-    claudeCalls.every((c) => c.tools?.length === 11) &&
+    claudeCalls.every((c) => c.tools?.length === 13) &&
     claudeCalls.slice(0, 6).every((c) => c.toolChoice === "auto") &&
     claudeCalls[6].toolChoice === "none" &&
     reply.startsWith("Tool said:"),

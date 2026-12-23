@@ -1,0 +1,1 @@
+ALTER TABLE "reminders" ADD COLUMN "from_private" boolean DEFAULT false NOT NULL;
