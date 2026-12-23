@@ -214,3 +214,14 @@ fresh for each run (a brain that failed rests a minute).
 ```bash
 node scripts/briefs-e2e.mjs
 ```
+
+## Open loops, decision search and time audit
+
+Checks open loops (promises from email, not the user's own tasks; threads waiting on someone, naming them and saying
+when to chase), decision search (best match first, plain answers when nothing matches or the query is bad) and the
+weekly time audit from last week's calendar, and that a brain that may train on data is offered none of the three.
+Same set-up as the pre-meeting brief test; start the app fresh for each run.
+
+```bash
+node scripts/insights-e2e.mjs
+```

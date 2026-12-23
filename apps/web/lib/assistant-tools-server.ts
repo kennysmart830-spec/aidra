@@ -4,6 +4,7 @@ import type { ToolRun } from "./calendar-tools-server";
 import { logActivity } from "./activity-server";
 import { BriefProblem, catchUp, meetingBrief } from "./briefs-server";
 import { CalendarNotConnected } from "./google-calendar";
+import { findDecisions, InsightProblem, openLoops, weekAudit } from "./insights-server";
 import { GmailApiError, GmailNotConnected } from "./gmail";
 import { sortedInbox } from "./mail-triage-server";
 import { suggestTasksFromPromises } from "./promises-server";
@@ -142,10 +143,17 @@ async function runTool(
       }
       case "catch_up":
         return ok(await catchUp(userId, timeZone, input.hours, privateData, now));
+      case "open_loops":
+        return ok(await openLoops(userId, now));
+      case "search_decisions":
+        return ok(await findDecisions(userId, input.query));
+      case "time_audit":
+        return ok(await weekAudit(userId, timeZone, now));
     }
     return problem(`Unknown tool ${name}.`);
   } catch (error) {
     if (error instanceof BriefProblem) return problem(error.message);
+    if (error instanceof InsightProblem) return problem(error.message);
     if (error instanceof CalendarNotConnected) return problem("Google Calendar isn't connected. Ask the user to connect it on the Today page.");
     if (error instanceof ReminderNotFound) return problem("No open reminder with that id. Look it up with list_reminders.");
     if (error instanceof TaskNotFound) return problem("No open task with that id. Look it up with list_tasks.");

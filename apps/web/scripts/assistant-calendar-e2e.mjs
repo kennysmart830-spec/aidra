@@ -60,8 +60,8 @@ check("Aidra lists tomorrow's events with their ids", reply.includes('"id":"gym"
 // the advanced model; the advanced model's request is the one with the calendar tools.
 const calls = (await (await fetch(fakeAi + "/__log")).json()).filter((c) => !String(c.model).includes("haiku"));
 check(
-  "the calendar tools are offered to Claude, with reminders, tasks, the meeting brief and catch-up (no mail tools without Gmail)",
-  calls[0]?.tools?.join(",") === "list_events,create_event,move_event,cancel_event,create_reminder,list_reminders,snooze_reminder,complete_reminder,add_task,list_tasks,complete_task,meeting_brief,catch_up",
+  "the calendar tools are offered to Claude, with reminders, tasks, the meeting brief, catch-up, decision search and the time audit (no mail tools without Gmail)",
+  calls[0]?.tools?.join(",") === "list_events,create_event,move_event,cancel_event,create_reminder,list_reminders,snooze_reminder,complete_reminder,add_task,list_tasks,complete_task,meeting_brief,catch_up,search_decisions,time_audit",
   JSON.stringify(calls[0]?.tools),
 );
 

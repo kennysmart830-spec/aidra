@@ -16,6 +16,8 @@ export interface SortedThread {
   reason: string;
   source: MailSort["source"];
   chaseDue?: boolean;
+  /** For Waiting on: who the user is waiting on (the people they wrote to last). */
+  waitingOn?: string;
 }
 
 /**
@@ -52,6 +54,7 @@ export async function sortedInbox(userId: string, { days = 7, max = 30 } = {}): 
       reason: s.reason,
       source: s.source,
       ...(s.chaseDue !== undefined ? { chaseDue: s.chaseDue } : {}),
+      ...(s.bucket === "waiting_on" && last && last.to.length > 0 ? { waitingOn: last.to.map((a) => a.name || a.email).join(", ") } : {}),
     };
   });
 }

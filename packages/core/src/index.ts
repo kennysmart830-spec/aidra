@@ -17,3 +17,4 @@ export * from "./costs";
 export * from "./assistant-tools";
 export * from "./routing";
 export * from "./briefs";
+export * from "./insights";
