@@ -2,7 +2,25 @@
 
 Read this first. Update it at the end of every session (see "Handoff rule" in `CLAUDE.md`).
 
-## Latest: "make Aidra functional" (22 December 2026, night)
+## Latest: ideas in pull requests (23 December 2026, morning)
+
+- **Live:** main `7fc5814` (PR #6, "make Aidra usable"), merged after Duet's clean review with the owner's standing
+  word; Vercel deploy READY, no runtime errors. Pricing reworked around a monthly AI budget (Duet checked the
+  arithmetic).
+- **Open PRs, each from main, waiting for Duet:** #7 undo for 24 hours (`idea-undo-24h`), #8 smart routing
+  (`idea-smart-routing`), #9 pricing doc notes (`docs-budget-notes`), #10 brief and catch-up (`idea-briefs`), #11
+  open loops, decision search, time audit (`idea-loops-decisions-audit`), and this summary (`docs-status`).
+- **Rebase order:** #10 and #11 add to the same tool lists and the assistant-calendar test's tool list; #7 and #10
+  both touch `activity-server.ts` and `assistant-tools-server.ts`. Rebase each on main after the one before merges.
+  #7 also fixes `calendar-e2e` for half-hour time zones (it fails 5 checks between about 02:30 and 09:30 UTC
+  without it).
+- **Next step:** fix whatever Duet finds; merge and deploy each clean PR; then AI budget enforcement (1.7) per
+  PR #9's design. Where things stand and what needs the owner: `docs/STATUS.md`.
+- **Test set-up note:** the local Postgres doesn't survive a container restart; start it with
+  `su postgres -c "/usr/lib/postgresql/16/bin/pg_ctl -D /var/lib/postgresql/aidra-test -l /var/lib/postgresql/aidra-test.log -o '-p 5433 -k /tmp' start"`.
+  New e2e suites: `undo-e2e` (free mode), `briefs-e2e` and `insights-e2e` (Gateway and OpenRouter mode).
+
+## Earlier: "make Aidra functional" (22 December 2026, night)
 
 - **Branch:** `aidra-functional` (from main d869e16). Reviewed by Claude Duet in rounds; goes to main and live
   only once Duet's review comes back clean (owner's rule).
