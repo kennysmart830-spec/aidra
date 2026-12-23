@@ -88,7 +88,30 @@ export const MAIL_TOOLS: readonly ToolDefinition[] = [
   },
 ];
 
-const TOOL_NAMES = new Set([...REMINDER_TOOLS, ...TASK_TOOLS, ...MAIL_TOOLS].map((t) => t.name));
+/** Pre-meeting brief (idea 2): needs the calendar; uses mail too when connected. */
+export const BRIEF_TOOLS: readonly ToolDefinition[] = [
+  {
+    name: "meeting_brief",
+    description:
+      "Facts for a short brief before a meeting: the meeting (the next one, or the one with this id), who is coming, your recent emails with each of them, your open tasks and promises that mention them, and requests waiting in Needs you. Turn them into a brief of a few lines: who they are to you, what was said last, what you promised, and one suggested goal.",
+    input_schema: { type: "object", properties: { event_id: { type: "string", description: "Optional: an event id from list_events. Leave it out for the next meeting." } } },
+  },
+];
+
+/** "While you were away" catch-up (idea 3). */
+export const CATCH_UP_TOOLS: readonly ToolDefinition[] = [
+  {
+    name: "catch_up",
+    description:
+      "What happened while the user was away: new mail by group (when Gmail is connected), what Aidra did, reminders that went off, requests waiting in Needs you, and overdue tasks. Give it as a short spoken-style summary (about 2 minutes), ending with the 3 decisions that need the user.",
+    input_schema: {
+      type: "object",
+      properties: { hours: { type: "number", description: "How far back, 1 to 168 hours. Default 12 (overnight). Use more after a flight or a holiday." } },
+    },
+  },
+];
+
+const TOOL_NAMES = new Set([...REMINDER_TOOLS, ...TASK_TOOLS, ...MAIL_TOOLS, ...BRIEF_TOOLS, ...CATCH_UP_TOOLS].map((t) => t.name));
 export const isAssistantTool = (name: string) => TOOL_NAMES.has(name);
 
 export type ToolCheck<T> = ({ ok: true } & T) | { ok: false; error: string };

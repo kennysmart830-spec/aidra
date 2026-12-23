@@ -201,3 +201,16 @@ node scripts/chatbot-e2e.mjs
 Start the app fresh for each run: a model that failed rests for a minute, so a second run straight after starts on
 the next one. The fake AI only calls a tool it was offered, as a real model does, and answers the background jobs
 (mail sorting, summaries, promises) on every endpoint, so these tests also cover Gemini and OpenRouter doing them.
+
+## Pre-meeting brief and catch-up
+
+Checks the meeting brief (the next meeting or a named one, the other people, recent emails with each of them only,
+open tasks that mention them) and the catch-up (window, new mail by group, reminders that went off, overdue tasks),
+plain refusals for bad input, and that a brain that may train on data gets no brief and a catch-up without mail,
+calendar changes or card titles. Needs the "brain shifts" set-up (`AI_GATEWAY_API_KEY` and `OPENROUTER_API_KEY` set
+to any value), the fake Google Calendar and fake Gmail, and the calendar test user (cal-test-token). Start the app
+fresh for each run (a brain that failed rests a minute).
+
+```bash
+node scripts/briefs-e2e.mjs
+```

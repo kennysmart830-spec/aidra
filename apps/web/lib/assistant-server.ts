@@ -1,6 +1,8 @@
 import "server-only";
 import {
+  BRIEF_TOOLS,
   CALENDAR_TOOLS,
+  CATCH_UP_TOOLS,
   MAIL_TOOLS,
   REMINDER_TOOLS,
   TASK_TOOLS,
@@ -632,6 +634,8 @@ export async function* streamReply(req: ReplyRequest): AsyncGenerator<string> {
       ...REMINDER_TOOLS,
       ...TASK_TOOLS,
       ...(privateData && mail ? MAIL_TOOLS : []),
+      ...(privateData && calendar ? BRIEF_TOOLS : []),
+      ...CATCH_UP_TOOLS,
     ] as readonly Anthropic.Tool[];
     return {
       definitions,
@@ -643,13 +647,15 @@ export async function* streamReply(req: ReplyRequest): AsyncGenerator<string> {
             result: JSON.stringify({ error: `Unknown tool ${name}.` }),
             isError: true,
           };
-        const isPrivate = !REMINDER_TOOLS.some((t) => t.name === name) && !TASK_TOOLS.some((t) => t.name === name);
+        // Reminder and task tools never read the mail or calendar; the catch-up does only for a private brain.
+        const organiserOnly = REMINDER_TOOLS.some((t) => t.name === name) || TASK_TOOLS.some((t) => t.name === name);
+        const isPrivate = name === "catch_up" ? privateData : !organiserOnly;
         if (isPrivate) {
           usedPrivateData = true;
           if (req.outcome) req.outcome.usedPrivateData = true;
         }
         const run = isAssistantTool(name)
-          ? await runAssistantTool(req.userId, req.timeZone, name, input)
+          ? await runAssistantTool(req.userId, req.timeZone, name, input, new Date(), { privateData })
           : await runCalendarTool(req.userId, req.timeZone, name, input);
         if (run.acted) acted.push(run.acted);
         return run;

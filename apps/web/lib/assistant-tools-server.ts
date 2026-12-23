@@ -2,6 +2,8 @@ import "server-only";
 import { clockTime, dayPhrase, isAssistantTool, parseReminderInput, parseSnoozeInput, parseTaskInput } from "@aidra/core";
 import type { ToolRun } from "./calendar-tools-server";
 import { logActivity } from "./activity-server";
+import { BriefProblem, catchUp, meetingBrief } from "./briefs-server";
+import { CalendarNotConnected } from "./google-calendar";
 import { GmailApiError, GmailNotConnected } from "./gmail";
 import { sortedInbox } from "./mail-triage-server";
 import { suggestTasksFromPromises } from "./promises-server";
@@ -23,15 +25,16 @@ export async function runAssistantTool(
   name: string,
   input: Record<string, unknown>,
   now = new Date(),
+  { privateData = true }: { privateData?: boolean } = {},
 ): Promise<ToolRun> {
   if (!isAssistantTool(name)) return problem(`Unknown tool ${name}.`);
-  const run = await runTool(userId, timeZone, name, input, now);
+  const run = await runTool(userId, timeZone, name, input, now, privateData);
   // What Aidra changed goes in Activity.
   if (run.acted) await logActivity(userId, name, run.acted).catch((e) => console.error("Could not log activity:", e));
   return run;
 }
 
-async function runTool(userId: string, timeZone: string, name: string, input: Record<string, unknown>, now: Date): Promise<ToolRun> {
+async function runTool(userId: string, timeZone: string, name: string, input: Record<string, unknown>, now: Date, privateData: boolean): Promise<ToolRun> {
   const when = (d: Date) => `${clockTime(d, timeZone)} ${dayPhrase(d, timeZone, now)}`;
   try {
     switch (name) {
@@ -97,9 +100,19 @@ async function runTool(userId: string, timeZone: string, name: string, input: Re
         const summary = scan.suggested.length > 0 ? `${scan.suggested.length} promise${scan.suggested.length === 1 ? "" : "s"} suggested as tasks in Needs you` : "";
         return ok({ read: scan.read, suggested: scan.suggested.map((s) => s.title), leftForLater: scan.leftForLater }, summary || undefined);
       }
+      case "meeting_brief": {
+        // Only offered to AI services that don't train on data (it reads the calendar and mail).
+        if (!privateData) return problem("This needs the calendar, which isn't available in this reply.");
+        const eventId = typeof input.event_id === "string" && input.event_id.trim() ? input.event_id.trim() : undefined;
+        return ok(await meetingBrief(userId, timeZone, eventId, now));
+      }
+      case "catch_up":
+        return ok(await catchUp(userId, timeZone, input.hours, privateData, now));
     }
     return problem(`Unknown tool ${name}.`);
   } catch (error) {
+    if (error instanceof BriefProblem) return problem(error.message);
+    if (error instanceof CalendarNotConnected) return problem("Google Calendar isn't connected. Ask the user to connect it on the Today page.");
     if (error instanceof ReminderNotFound) return problem("No open reminder with that id. Look it up with list_reminders.");
     if (error instanceof TaskNotFound) return problem("No open task with that id. Look it up with list_tasks.");
     if (error instanceof GmailNotConnected) return problem("Gmail isn't connected. Ask the user to tap Connect Gmail on the Inbox page.");

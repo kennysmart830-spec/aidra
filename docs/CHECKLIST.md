@@ -214,8 +214,10 @@ The first version people use every day: calendar, inbox, reminders, calls and a 
 - [ ] Wake-up alarm that starts the morning brief
 - [ ] Spoken and written brief: meetings, prep, urgent mail, money due
 - [ ] Evening wrap-up: done, waiting on others, moved to tomorrow
-- [ ] Pre-meeting brief 10 minutes before each meeting (idea 2)
-- [ ] "While you were away" 2-minute spoken catch-up (idea 3)
+- [ ] **Built** · Pre-meeting brief on request ("prepare me for my next meeting"): the meeting, who is coming, recent emails with each of them, your open tasks and Needs you cards that mention them; only AI services that don't train on data see it (idea 2)
+- [ ] Pre-meeting brief sent by itself 10 minutes before each meeting (needs phone notifications: your Expo access token)
+- [ ] **Built** · "While you were away" catch-up on request ("catch me up", 1 hour to a week): new mail by group, what Aidra did, reminders that went off, Needs you, overdue tasks; free AI services get only your reminders and tasks (idea 3)
+- [ ] Catch-up offered by itself when you come back, and read aloud in Aidra's voice
 - [ ] Walk-and-talk: a hands-free voice conversation (idea 8)
 - [ ] Weekly time audit: where your week went, one change to win back time (idea 18)
 
