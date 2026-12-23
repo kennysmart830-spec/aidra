@@ -13,3 +13,4 @@ web-build
 ios
 android
 dist-web
+__pycache__/

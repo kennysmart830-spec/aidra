@@ -26,7 +26,8 @@ This file mirrors the "Build checklist" tab of the [live plan](https://claude.ai
 - [x] GitHub repository created
 - [x] Your 12 approved ideas placed in phases; "Aidra for companies" written up as Phase 2 (22 December)
 - [ ] Decide: 8 new ideas from Claude (numbers 13 to 20 in PLAN.md)
-- [ ] Decide: prices and allowances that keep $5 profit per user at full use (PRICING.md)
+- [ ] Decide: prices and allowances that keep $5 profit per user at full use after VAT and the worst payment fee on every channel (PRICING.md)
+- [ ] Join Apple's App Store Small Business Program before launch (15% instead of 30%; without it app prices fall below $5)
 
 **Done when:** the repository exists and this session can push to it.
 
@@ -424,7 +425,7 @@ After the US and UK work well, Aidra goes global.
 
 ### 6.3 Africa, including Nigeria
 
-- [ ] Naira pricing (Personal ₦13,500 meets the $5 profit rule; see PRICING.md)
+- [ ] Naira pricing (Nigeria Personal ₦16,000 on the web, ₦18,000 in the apps, keeps $5 with a $0.50 buffer; see PRICING.md)
 - [ ] Payments through Paystack or Flutterwave
 - [ ] Bank data through Mono
 - [ ] Nigeria data protection (NDPA) compliance
