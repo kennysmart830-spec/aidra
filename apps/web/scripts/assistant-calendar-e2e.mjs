@@ -128,7 +128,7 @@ const claudeCalls = loop.filter((c) => c.service === "claude");
 check(
   "after 6 tool rounds Aidra answers, keeping the same tools",
   claudeCalls.length === 7 &&
-    claudeCalls.every((c) => c.tools?.length === 13) &&
+    claudeCalls.every((c) => c.tools?.length === 15) &&
     claudeCalls.slice(0, 6).every((c) => c.toolChoice === "auto") &&
     claudeCalls[6].toolChoice === "none" &&
     reply.startsWith("Tool said:"),
