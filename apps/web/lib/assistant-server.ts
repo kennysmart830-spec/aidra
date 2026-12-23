@@ -126,6 +126,12 @@ interface BrainResult {
   toolRounds?: number;
 }
 
+/** The fast model reached for something it wasn't given: the reply starts again on the advanced model. */
+class HandToAdvanced extends Error {}
+
+/** A fast reply that says it can't help, so the advanced model (with every tool) gets the request instead. */
+const CANT = /\b(can'?t|cannot|can not|unable to|not able to|don'?t have (access|a way)|no (access|way) to|isn'?t something I can)\b/i;
+
 /** Thrown when a brain says nothing for too long. */
 class QuietError extends Error {}
 
@@ -675,6 +681,42 @@ export async function* streamReply(req: ReplyRequest): AsyncGenerator<string> {
   const privateTools = toolsFor(true);
   const publicTools = toolsFor(false);
 
+  /** The fast route's tools: the user's own reminders and tasks only. Anything else hands over to the advanced model. */
+  const fastDefinitions = [...REMINDER_TOOLS, ...TASK_TOOLS] as readonly Anthropic.Tool[];
+  const fastTools: BrainInput["tools"] = {
+    definitions: fastDefinitions,
+    run: async (name, input) => {
+      if (!fastDefinitions.some((d) => d.name === name)) throw new HandToAdvanced(`asked for ${name}`);
+      return privateTools!.run(name, input);
+    },
+  };
+  /**
+   * Runs the fast model, holding the reply back. Done, or handed over (before anything acted: a tool it wasn't
+   * offered, or "I can't" in a reply that changed nothing).
+   */
+  async function tryFastRoute(
+    brain: Brain,
+    fastInput: BrainInput,
+  ): Promise<{ done: true; text: string; result: BrainResult } | { done: false; why: string }> {
+    const actedBefore = acted.length;
+    let text = "";
+    try {
+      const run = runBrain(brain, fastInput);
+      for (;;) {
+        const step = await run.next();
+        if (step.done) {
+          await recordUsage(req.userId, step.value.model, step.value.usage).catch((e) => console.error("Could not record AI usage:", e));
+          if (acted.length === actedBefore && CANT.test(text)) return { done: false, why: "said it couldn't" };
+          return { done: true, text, result: step.value };
+        }
+        text += step.value;
+      }
+    } catch (error) {
+      if (error instanceof HandToAdvanced && acted.length === actedBefore) return { done: false, why: error.message };
+      throw error;
+    }
+  }
+
   // Simple requests go to the fast model; anything needing judgement to the advanced one.
   const route = smartRouting() ? routeRequest(req.userText) : "advanced";
   let said = "";
@@ -685,18 +727,33 @@ export async function* streamReply(req: ReplyRequest): AsyncGenerator<string> {
     if (usedPrivateData && brain.trainsOnData) continue;
     const system = brain.trainsOnData ? publicSystem : privateSystem;
     const claude = brain.kind === "anthropic" || brain.kind === "gateway-claude";
-    const input: BrainInput = {
-      ...(claude && route === "fast" ? { fast: true } : {}),
+    const baseInput: BrainInput = {
       system: continuing ? `${system}\n\n${continuationNote(said)}` : system,
       messages: brain.trainsOnData ? publicMessages : privateMessages,
       maxTokens: MAX_TOKENS,
       tools: brain.trainsOnData ? publicTools : privateTools,
     };
-    // When carrying on, hold back the first words to drop any repeated opening.
-    let held = continuing ? "" : null;
+    let input = baseInput;
     try {
+      // The fast route (Claude brains, a fresh reply): only the reminder and task tools, and the reply is held
+      // back until it's finished. If the fast model reaches for any other tool, or says it can't help, nothing has
+      // acted yet, so the reply starts again on the advanced model.
+      if (claude && route === "fast" && !continuing) {
+        const fast = await tryFastRoute(brain, { ...baseInput, fast: true, tools: fastTools });
+        if (fast.done) {
+          if (historyPrivate && !brain.trainsOnData) markPrivate();
+          delete health[brain.id];
+          said += fast.text;
+          yield fast.text;
+          if (fast.result.refused) yield* afterRefusal(req, baseInput, said);
+          return;
+        }
+        console.log(`Smart routing: the fast model handed "${fast.why}" to the advanced model.`);
+      }
       const run = runBrain(brain, input);
       let result: BrainResult;
+      // When carrying on, hold back the first words to drop any repeated opening.
+      let held = continuing ? "" : null;
       for (;;) {
         const step = await run.next();
         // A brain that saw private history writes from private data: its reply is private, and is never handed

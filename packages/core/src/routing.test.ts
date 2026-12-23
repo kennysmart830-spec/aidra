@@ -41,8 +41,34 @@ describe("smart routing", () => {
     expect(routeRequest("")).toBe("advanced");
   });
 
-  it("decides unclear short requests by length", () => {
-    expect(routeRequest("Lagos weather")).toBe("fast");
+  it("sends anything that removes or changes things, or touches the calendar or other people, to the advanced model", () => {
+    for (const t of [
+      "Clear my afternoon",
+      "Delete everything",
+      "Remove all my reminders",
+      "Decline the 4pm",
+      "Push my 2pm back an hour",
+      "Is Tunde free on Friday?",
+      "Remind me at 9 and cancel the board meeting",
+      "Accept the invite from Femi",
+      "Shift lunch to 1",
+      "Bring forward the review",
+      "Schedule a call with Ada",
+      "Add an event on Friday",
+      "Am I busy at 3?",
+    ])
+      expect(routeRequest(t), t).toBe("advanced");
+  });
+
+  it("treats anything it doesn't recognise as advanced (fast is an allow-list)", () => {
+    expect(routeRequest("Lagos weather")).toBe("fast"); // a simple word, nothing that needs judgement
+    expect(routeRequest("Fix it")).toBe("advanced");
+    expect(routeRequest("Tunde")).toBe("advanced");
     expect(routeRequest("Something about the thing we discussed with the people from the other office last week")).toBe("advanced");
+  });
+
+  it("keeps a reminder fast even when its words sound big, unless a second request follows", () => {
+    expect(routeRequest("Remind me to cancel the gym membership")).toBe("fast");
+    expect(routeRequest("Remind me to call Ada and send her the deck")).toBe("advanced");
   });
 });

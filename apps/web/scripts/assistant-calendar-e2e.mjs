@@ -56,7 +56,9 @@ const needsYouTitles = async () => (await (await me("/api/needs-you")).json()).i
 // 1. Looking things up
 let reply = await say(token, tool("list_events", { date: tomorrow }));
 check("Aidra lists tomorrow's events with their ids", reply.includes('"id":"gym"') && reply.includes('"id":"board"') && reply.includes('"start":"07:00"'), reply.slice(0, 160));
-const calls = await (await fetch(fakeAi + "/__log")).json();
+// Simple-looking requests try the fast model first (reminder and task tools only), which hands calendar work to
+// the advanced model; the advanced model's request is the one with the calendar tools.
+const calls = (await (await fetch(fakeAi + "/__log")).json()).filter((c) => !String(c.model).includes("haiku"));
 check(
   "the calendar tools are offered to Claude, with reminders and tasks (no mail tools without Gmail)",
   calls[0]?.tools?.join(",") === "list_events,create_event,move_event,cancel_event,create_reminder,list_reminders,snooze_reminder,complete_reminder,add_task,list_tasks,complete_task",
