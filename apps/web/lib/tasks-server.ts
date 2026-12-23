@@ -20,6 +20,12 @@ export interface TaskView {
 
 export class TaskNotFound extends Error {}
 
+/** Source of a task Aidra added while reading the user's mail or calendar. */
+export const PRIVATE_ASSISTANT_SOURCE = "assistant:private";
+
+/** A task taken from the user's mail (a promise) or made from their mail or calendar: never shown to an AI service that may train. */
+export const taskFromPrivate = (source: string) => source.startsWith("email:") || source === PRIVATE_ASSISTANT_SOURCE;
+
 async function timeZoneOf(userId: string) {
   const [u] = await db.select({ timeZone: schema.users.timeZone }).from(schema.users).where(eq(schema.users.id, userId));
   return u?.timeZone ?? "UTC";

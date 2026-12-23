@@ -35,6 +35,8 @@ export interface ReminderView {
   repeatText: string | null;
   /** True when it should go out now. */
   dueNow: boolean;
+  /** Made from the user's mail or calendar (kept from AI services that may train). */
+  fromPrivate: boolean;
 }
 
 export class ReminderNotFound extends Error {}
@@ -67,6 +69,7 @@ function view(r: typeof schema.reminders.$inferSelect, t: QuietHours & { timeZon
     repeat,
     repeatText: repeat ? describeRepeat(repeat) : null,
     dueNow: reminderDue(remindAt, now, t.timeZone, t, r.urgent),
+    fromPrivate: r.fromPrivate,
   };
 }
 
@@ -92,7 +95,7 @@ export async function listReminders(userId: string, now = new Date()): Promise<R
  */
 export async function createReminder(
   userId: string,
-  input: { title: string; remindAt?: Date; repeat?: Repeat; urgent?: boolean },
+  input: { title: string; remindAt?: Date; repeat?: Repeat; urgent?: boolean; fromPrivate?: boolean },
   now = new Date(),
 ): Promise<ReminderView | null> {
   const t = await userTiming(userId);
@@ -100,7 +103,7 @@ export async function createReminder(
   if (!remindAt) return null;
   const [row] = await db
     .insert(schema.reminders)
-    .values({ userId, title: input.title, remindAt, urgent: input.urgent ?? false, repeat: input.repeat ?? null, payload: "self" })
+    .values({ userId, title: input.title, remindAt, urgent: input.urgent ?? false, repeat: input.repeat ?? null, payload: "self", fromPrivate: input.fromPrivate ?? false })
     .returning();
   await announce(userId, row!.id, "upsert");
   return view(row!, t, now);

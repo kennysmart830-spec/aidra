@@ -199,6 +199,8 @@ export const reminders = pgTable(
     taskId: uuid("task_id").references(() => tasks.id, { onDelete: "set null" }),
     /** Set when done (for a repeating reminder: when it has no more times). */
     doneAt: timestamp("done_at", { withTimezone: true }),
+    /** Made by Aidra from the user's mail or calendar: never shown to an AI service that may train on it. */
+    fromPrivate: boolean("from_private").notNull().default(false),
     createdAt: createdAt(),
   },
   (t) => [index("reminders_due_idx").on(t.remindAt), index("reminders_user_idx").on(t.userId, t.doneAt)],

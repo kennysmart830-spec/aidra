@@ -655,8 +655,14 @@ export async function* streamReply(req: ReplyRequest): AsyncGenerator<string> {
           if (req.outcome) req.outcome.usedPrivateData = true;
         }
         const run = isAssistantTool(name)
-          ? await runAssistantTool(req.userId, req.timeZone, name, input, new Date(), { privateData })
+          ? await runAssistantTool(req.userId, req.timeZone, name, input, new Date(), {
+              privateData,
+              // Made in a reply that read the mail or calendar: marked private, like the reply.
+              fromPrivate: usedPrivateData || historyPrivate,
+            })
           : await runCalendarTool(req.userId, req.timeZone, name, input);
+        // Showing or touching a reminder or task made from mail makes this reply private too.
+        if ("privateItem" in run && run.privateItem) markPrivate();
         if (run.acted) acted.push(run.acted);
         return run;
       },

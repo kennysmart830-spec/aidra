@@ -16,7 +16,7 @@ import { gmailAccount, gmailAddress, listRecentThreads } from "./gmail";
 import { calendarAccount, getEvent, listEvents } from "./google-calendar";
 import { sortedInbox } from "./mail-triage-server";
 import { listReminders } from "./reminders-server";
-import { listTasks } from "./tasks-server";
+import { listTasks, taskFromPrivate } from "./tasks-server";
 
 /** Pre-meeting brief (idea 2) and "while you were away" catch-up (idea 3): the facts the assistant turns into words. */
 
@@ -106,7 +106,11 @@ export async function catchUp(userId: string, timeZone: string, hoursInput: unkn
     listActivity(userId, now),
     hasMail ? sortedInbox(userId, { days: Math.min(7, Math.ceil(hours / 24) + 1), max: 50 }) : Promise.resolve(null),
   ]);
-  const wentOff = reminders.filter((r) => {
+  // For an AI service that may train: nothing made from the user's mail or calendar, only how many.
+  const shownReminders = privateData ? reminders : reminders.filter((r) => !r.fromPrivate);
+  const shownTasks = privateData ? tasks : tasks.filter((t) => !taskFromPrivate(t.source));
+  const hidden = reminders.length - shownReminders.length + tasks.length - shownTasks.length;
+  const wentOff = shownReminders.filter((r) => {
     const at = new Date(r.deliverAt);
     return at >= since && at <= now;
   });
@@ -115,8 +119,9 @@ export async function catchUp(userId: string, timeZone: string, hoursInput: unkn
   return {
     window: `the last ${hours} hours (since ${when(since)})`,
     remindersThatWentOff: wentOff.map((r) => ({ title: r.title, at: when(new Date(r.deliverAt)) })),
-    overdueTasks: tasks.filter((t) => t.overdue).map((t) => ({ title: t.title, due: t.dueText })),
+    overdueTasks: shownTasks.filter((t) => t.overdue).map((t) => ({ title: t.title, due: t.dueText })),
     waitingInNeedsYou: privateData ? cards.map((c) => c.title) : { count: cards.length },
+    ...(hidden > 0 ? { notShownHere: `${hidden} reminders and tasks made from your email or calendar, which aren't included in this reply` } : {}),
     whatAidraDid: did.slice(0, 15).map((a) => ({ what: a.summary, when: a.when, kind: a.kind })),
     ...(newMail
       ? {

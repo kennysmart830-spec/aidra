@@ -9,10 +9,17 @@ import { sortedInbox } from "./mail-triage-server";
 import { suggestTasksFromPromises } from "./promises-server";
 import { completeReminder, createReminder, listReminders, ReminderNotFound, snoozeReminder } from "./reminders-server";
 import { threadSummary } from "./summaries-server";
-import { addTask, finishTask, listTasks, TaskNotFound } from "./tasks-server";
+import { addTask, finishTask, listTasks, PRIVATE_ASSISTANT_SOURCE, taskFromPrivate, TaskNotFound } from "./tasks-server";
 
 const ok = (data: unknown, acted?: string): ToolRun => ({ result: JSON.stringify(data), isError: false, ...(acted ? { acted } : {}) });
 const problem = (error: string): ToolRun => ({ result: JSON.stringify({ error }), isError: true });
+/**
+ * A tool's result, and whether what it touched or showed came from the user's mail or calendar (then the reply is
+ * private: never handed to an AI service that may train).
+ */
+export type Run = ToolRun & { privateItem?: boolean };
+const hiddenNote = (n: number) =>
+  n > 0 ? { notShownHere: `${n} more made from your email or calendar, which aren't included in this reply` } : {};
 
 /**
  * Runs one reminder, task or mail tool for the assistant. Results are short
@@ -25,37 +32,60 @@ export async function runAssistantTool(
   name: string,
   input: Record<string, unknown>,
   now = new Date(),
-  { privateData = true }: { privateData?: boolean } = {},
-): Promise<ToolRun> {
+  {
+    privateData = true,
+    fromPrivate = false,
+  }: {
+    /** False for an AI service that may train on what it's sent: nothing from mail or calendar reaches it. */
+    privateData?: boolean;
+    /** This reply has read the user's mail or calendar, so what it creates is marked private. */
+    fromPrivate?: boolean;
+  } = {},
+): Promise<Run> {
   if (!isAssistantTool(name)) return problem(`Unknown tool ${name}.`);
-  const run = await runTool(userId, timeZone, name, input, now, privateData);
-  // What Aidra changed goes in Activity.
-  if (run.acted) await logActivity(userId, name, run.acted).catch((e) => console.error("Could not log activity:", e));
+  const run = await runTool(userId, timeZone, name, input, now, privateData, privateData && fromPrivate);
+  // What Aidra changed goes in Activity; changes to private items are marked, so a catch-up for an AI service that
+  // may train leaves them out.
+  if (run.acted)
+    await logActivity(userId, run.privateItem ? `${name}:private` : name, run.acted).catch((e) => console.error("Could not log activity:", e));
   return run;
 }
 
-async function runTool(userId: string, timeZone: string, name: string, input: Record<string, unknown>, now: Date, privateData: boolean): Promise<ToolRun> {
+async function runTool(
+  userId: string,
+  timeZone: string,
+  name: string,
+  input: Record<string, unknown>,
+  now: Date,
+  privateData: boolean,
+  fromPrivate: boolean,
+): Promise<Run> {
   const when = (d: Date) => `${clockTime(d, timeZone)} ${dayPhrase(d, timeZone, now)}`;
   try {
     switch (name) {
       case "create_reminder": {
         const req = parseReminderInput(input, timeZone, now);
         if (!req.ok) return problem(req.error);
-        const r = await createReminder(userId, { title: req.title, ...(req.at ? { remindAt: req.at } : {}), ...(req.repeat ? { repeat: req.repeat } : {}), urgent: req.urgent }, now);
+        const r = await createReminder(userId, { title: req.title, ...(req.at ? { remindAt: req.at } : {}), ...(req.repeat ? { repeat: req.repeat } : {}), urgent: req.urgent, fromPrivate }, now);
         if (!r) return problem("That repeat rule has no times left.");
         const summary = `Reminder set: ${r.title}, ${r.repeatText ?? when(new Date(r.remindAt))}${r.heldForQuietHours ? ` (it falls in your sleeping hours, so it will come at ${when(new Date(r.deliverAt))})` : ""}`;
-        return ok({ status: "done", summary, reminder: r }, summary);
+        return { ...ok({ status: "done", summary, reminder: r }, summary), privateItem: fromPrivate };
       }
       case "list_reminders": {
-        const list = await listReminders(userId, now);
-        return ok({ reminders: list.slice(0, 50).map((r) => ({ id: r.id, title: r.title, at: when(new Date(r.remindAt)), repeat: r.repeatText, urgent: r.urgent })) });
+        const all = await listReminders(userId, now);
+        const list = privateData ? all : all.filter((r) => !r.fromPrivate);
+        return {
+          ...ok({ ...hiddenNote(all.length - list.length), reminders: list.slice(0, 50).map((r) => ({ id: r.id, title: r.title, at: when(new Date(r.remindAt)), repeat: r.repeatText, urgent: r.urgent })) }),
+          privateItem: list.some((r) => r.fromPrivate),
+        };
       }
       case "snooze_reminder": {
         const req = parseSnoozeInput(input);
         if (!req.ok) return problem(req.error);
         const r = await snoozeReminder(userId, req.id, req.option, now);
         const summary = `Snoozed ${r.title} until ${when(new Date(r.remindAt))}`;
-        return ok({ status: "done", summary }, summary);
+        if (r.fromPrivate && !privateData) return { ...ok({ status: "done", summary: `Snoozed until ${when(new Date(r.remindAt))}` }, summary), privateItem: true };
+        return { ...ok({ status: "done", summary }, summary), privateItem: r.fromPrivate };
       }
       case "complete_reminder": {
         const id = typeof input.reminder_id === "string" ? input.reminder_id.trim() : "";
@@ -67,13 +97,17 @@ async function runTool(userId: string, timeZone: string, name: string, input: Re
       case "add_task": {
         const req = parseTaskInput(input);
         if (!req.ok) return problem(req.error);
-        const t = await addTask(userId, { title: req.title, ...(req.due ? { due: req.due } : {}), ...(req.notes ? { notes: req.notes } : {}), source: "assistant" }, now);
+        const t = await addTask(userId, { title: req.title, ...(req.due ? { due: req.due } : {}), ...(req.notes ? { notes: req.notes } : {}), source: fromPrivate ? PRIVATE_ASSISTANT_SOURCE : "assistant" }, now);
         const summary = `Task added: ${t.title}${t.dueText ? `, due ${t.dueText}` : ""}`;
-        return ok({ status: "done", summary, task: { id: t.id, title: t.title, due: t.dueText } }, summary);
+        return { ...ok({ status: "done", summary, task: { id: t.id, title: t.title, due: t.dueText } }, summary), privateItem: fromPrivate };
       }
       case "list_tasks": {
-        const list = await listTasks(userId, now);
-        return ok({ tasks: list.slice(0, 50).map((t) => ({ id: t.id, title: t.title, due: t.dueText, overdue: t.overdue })) });
+        const all = await listTasks(userId, now);
+        const list = privateData ? all : all.filter((t) => !taskFromPrivate(t.source));
+        return {
+          ...ok({ ...hiddenNote(all.length - list.length), tasks: list.slice(0, 50).map((t) => ({ id: t.id, title: t.title, due: t.dueText, overdue: t.overdue })) }),
+          privateItem: list.some((t) => taskFromPrivate(t.source)),
+        };
       }
       case "complete_task": {
         const id = typeof input.task_id === "string" ? input.task_id.trim() : "";

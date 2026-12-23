@@ -20,8 +20,8 @@ const check = (name, ok, extra = "") => {
 const sql = (q) => execFileSync("psql", [dbUrl, "-qtA", "-c", q]).toString().trim();
 const api = (path, init = {}) => fetch(base + path, { ...init, headers: { "content-type": "application/json", authorization: `Bearer ${token}` } });
 const conversationId = crypto.randomUUID();
-const say = async (text) =>
-  (await (await api("/api/assistant?stream=0", { method: "POST", body: JSON.stringify({ conversationId, text }) })).json()).message?.text ?? "";
+const say = async (text, conversation = conversationId) =>
+  (await (await api("/api/assistant?stream=0", { method: "POST", body: JSON.stringify({ conversationId: conversation, text }) })).json()).message?.text ?? "";
 const toolResult = (reply) => {
   const i = reply.indexOf("Tool said: ");
   try { return i === -1 ? null : JSON.parse(reply.slice(i + 11)); } catch { return null; }
@@ -97,7 +97,20 @@ check("a window over a week is refused plainly", toolResult(reply)?.error?.inclu
 // without mail, calendar or card titles
 // Something on the calendar and a reminder, both done by Aidra, so the free brain's list has both kinds to filter.
 await api("/api/calendar/events", { method: "POST", body: JSON.stringify({ title: "Private dentist", start: inMin(600), end: inMin(630) }) });
-await say(`TOOL create_reminder {"title":"Water the plants","at":"${new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London" }).format(new Date(Date.now() + 86_400_000))}T10:00"}`);
+const tomorrowDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London" }).format(new Date(Date.now() + 86_400_000));
+// A fresh conversation, nothing private in it: an ordinary reminder.
+await say(`TOOL create_reminder {"title":"Water the plants","at":"${tomorrowDay}T10:00"}`, crypto.randomUUID());
+// This conversation has read the mail (the brief and catch-up above): what Aidra makes in it is private.
+await say(`TOOL create_reminder {"title":"Chase Femi on the contract","at":"${tomorrowDay}T11:00"}`);
+await say('TOOL add_task {"title":"Send Ada the revised deck"}');
+// A promise taken from mail, overdue.
+sql(`insert into tasks (user_id, title, due_at, source) values ('${calUser}', 'Promised Ada the Q3 numbers', now() - interval '1 day', 'email:msg-q3')`);
+const privateList = toolResult(await say("TOOL list_tasks {}"));
+check(
+  "a private brain sees them all",
+  JSON.stringify(privateList ?? {}).includes("Q3 numbers") && JSON.stringify(privateList).includes("revised deck") && !privateList.notShownHere,
+  JSON.stringify(privateList),
+);
 await mode({ claude: "down", backup: "down", openrouter: "ok" });
 reply = await say('Catch me up. TOOL catch_up {"hours":24}');
 let log = (await aiLog()).filter((c) => c.service === "openrouter");
@@ -110,6 +123,27 @@ check(
 );
 check("…but still has the user's reminders and tasks", cu?.remindersThatWentOff?.some((r) => r.title === "Call the bank") && cu?.overdueTasks?.some((t) => t.title === "Overdue thing"));
 check("…including what Aidra did with them, without the calendar change", cu?.whatAidraDid?.some((a) => a.what.startsWith("Reminder set: Water the plants")) && !cu?.whatAidraDid?.some((a) => a.what.includes("dentist")), JSON.stringify(cu?.whatAidraDid));
+check(
+  "…but nothing made from mail: no promise from Gmail, no reminder or task Aidra made after reading mail (only a count)",
+  cu &&
+    !JSON.stringify(cu).includes("Q3 numbers") &&
+    !JSON.stringify(cu).includes("Femi") &&
+    !JSON.stringify(cu).includes("revised deck") &&
+    /^\d+ reminders and tasks made from your email or calendar/.test(cu.notShownHere ?? ""),
+  JSON.stringify(cu),
+);
+let listed = toolResult(await say("TOOL list_tasks {}"));
+check(
+  "a free brain's task list leaves out tasks from mail, saying how many",
+  listed && !JSON.stringify(listed).includes("Q3 numbers") && !JSON.stringify(listed).includes("revised deck") && /^2 more made from your email/.test(listed.notShownHere ?? ""),
+  JSON.stringify(listed),
+);
+listed = toolResult(await say("TOOL list_reminders {}"));
+check(
+  "…and so does its reminder list",
+  listed && listed.reminders.some((r) => r.title === "Water the plants") && !JSON.stringify(listed).includes("Femi") && /^1 more/.test(listed.notShownHere ?? ""),
+  JSON.stringify(listed),
+);
 await mode({ claude: "ok", backup: "ok", openrouter: "ok" });
 
 console.log(failures === 0 ? "ALL PASSED" : `${failures} FAILED`);
