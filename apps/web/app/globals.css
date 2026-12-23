@@ -17,7 +17,40 @@
   --needs-border: #ebd3a8;
   --needs-button-border: #d8bf8f;
   --needs-text: #8a5a00;
+  --on-accent: #ffffff;
+  --danger: #b42318;
+  --danger-bg: #fdecea;
+  --danger-text: #8c1d13;
+  --warning-text: #6b4600;
   --radius-card: 16px;
+  color-scheme: light;
+}
+
+/* Dark mode: the same roles, darker paper, a lighter evergreen so it stays readable (AA) on dark cards. */
+:root[data-theme="dark"] {
+  --paper: #0f1012;
+  --card: #1b1e22;
+  --border: #2e3238;
+  --divider: #25292e;
+  --border-strong: #444a52;
+  --ink: #f1efe9;
+  --ink-secondary: #c8c5be;
+  --ink-body: #dcd9d2;
+  --ink-muted: #a2a6ad;
+  --evergreen: #54b495;
+  --evergreen-pressed: #6cc4a6;
+  --evergreen-tint: #1f3530;
+  --brass: #c9a15c;
+  --needs-bg: #2b2417;
+  --needs-border: #5c4726;
+  --needs-button-border: #7d6236;
+  --needs-text: #e7b765;
+  --on-accent: #0b1a15;
+  --danger: #ff8a80;
+  --danger-bg: #3a1d1b;
+  --danger-text: #ffb4ab;
+  --warning-text: #e7b765;
+  color-scheme: dark;
 }
 
 * {
@@ -58,6 +91,27 @@ button {
   overflow: hidden;
   clip: rect(0 0 0 0);
   white-space: nowrap;
+}
+
+/* Room at the bottom of each page for the fixed composer (and the tab bar on phones). */
+@media (max-width: 1100px) {
+  :root {
+    --nav-width: 240px;
+    --tabbar-height: 0px;
+  }
+  body {
+    padding-bottom: 88px;
+  }
+}
+
+@media (max-width: 720px) {
+  :root {
+    --nav-width: 0px;
+    --tabbar-height: calc(65px + env(safe-area-inset-bottom));
+  }
+  body {
+    padding-bottom: calc(150px + env(safe-area-inset-bottom));
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

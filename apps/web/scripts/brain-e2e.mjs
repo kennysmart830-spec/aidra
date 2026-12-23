@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 // End-to-end test of the brain shifts against scripts/fake-ai.mjs. See docs/TESTING.md.
 const base = process.env.AIDRA_URL ?? "http://localhost:3124";
 const ai = process.env.AIDRA_TEST_AI_URL ?? "http://localhost:4466";
@@ -53,6 +54,41 @@ const status = await (await fetch(base + "/api/brain")).json();
 check("brain status lists each shift", status.shifts?.length === 3 && status.working, JSON.stringify(status));
 check("brain status checks Claude's tool round trip", status.shifts?.[0]?.detail?.includes("(tool call worked)"), status.shifts?.[0]?.detail);
 check("brain status explains a refused key", status.shifts?.[1]?.detail?.includes("did not accept"), status.shifts?.[1]?.detail);
+
+// 7. Privacy: an earlier reply that used the mail or calendar (marked private) is in the history.
+// The test database is read from DATABASE_URL, as the app reads it.
+const dbUrl = process.env.DATABASE_URL ?? "postgresql://postgres@127.0.0.1:5433/aidra_test";
+const robot = "11111111-1111-4111-8111-111111111111";
+const sql = (q) => execFileSync("psql", [dbUrl, "-qtA", "-c", q]).toString().trim();
+const addMessage = (data) =>
+  sql(`with next as (update users set sync_seq = sync_seq + 1 where id = '${robot}' returning sync_seq)
+       insert into sync_events (user_id, seq, entity, entity_id, op, data)
+       select '${robot}', next.sync_seq, 'message', gen_random_uuid()::text, 'upsert', '${JSON.stringify(data).replace(/'/g, "''")}'::jsonb from next`);
+const privateConversation = crypto.randomUUID();
+addMessage({ conversationId: privateConversation, role: "user", text: "Anything from the bank?", at: "2026-01-01T09:00:00Z" });
+addMessage({ conversationId: privateConversation, role: "assistant", text: "Zenith Bank wrote about your loan.", private: true, at: "2026-01-01T09:00:05Z" });
+const askIn = async (conversationId, text) =>
+  (await (await fetch(base + "/api/assistant?stream=0", {
+    method: "POST",
+    headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+    body: JSON.stringify({ conversationId, text }),
+  })).json()).message?.text ?? "";
+// Claude failed in step 5 and rests for a minute; wait it out so Claude takes this shift.
+await new Promise((r) => setTimeout(r, 61_000));
+await mode({ claude: "ok", backup: "down", openrouter: "ok" });
+reply = await askIn(privateConversation, "What did they say again?");
+const lastPrivate = () =>
+  sql(`select coalesce(data->>'private', 'false') from sync_events where user_id = '${robot}' and entity = 'message'
+       and data->>'conversationId' = '${privateConversation}' and data->>'role' = 'assistant' order by seq desc limit 1`);
+check("a reply Claude writes from private history is itself marked private (no tool needed)", reply.length > 0 && lastPrivate() === "true", `${reply} | ${lastPrivate()}`);
+await mode({ claude: "cut", backup: "down", openrouter: "ok" });
+reply = await askIn(privateConversation, "And the amount?");
+log = await calls();
+check(
+  "a cut-off reply built on private history is never handed to a brain that may train on it",
+  !log.some((c) => c.service === "openrouter") && reply.includes("lost my connection"),
+  `${JSON.stringify(log.map((c) => c.service))} | ${reply}`,
+);
 
 console.log(failures ? `\n${failures} FAILED` : "\nALL PASSED");
 process.exit(failures ? 1 : 0);

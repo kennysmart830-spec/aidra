@@ -2,6 +2,7 @@
 
 import { demoReply, extractPlan, visibleWhileStreaming, type ChatMessageData, type PlanStep } from "@aidra/core";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { ChatIcon, CloseIcon } from "./Icons";
 import { LogoMark } from "./Logo";
 import { useSync } from "./SyncProvider";
 import styles from "./AidraPanel.module.css";
@@ -96,6 +97,8 @@ export function AidraPanel({
   const recognition = useRef<Recognition | null>(null);
   const listEnd = useRef<HTMLLIElement | null>(null);
   const [canListen, setCanListen] = useState(false);
+  /** Phones and narrow windows: the conversation opens over the page; the composer is always at the bottom. */
+  const [open, setOpen] = useState(false);
 
   // Saved conversation messages from the sync log, newest version of each.
   const synced = useMemo(() => {
@@ -154,6 +157,7 @@ export function AidraPanel({
     const value = text.trim();
     if (!value || busy) return;
     setDraft("");
+    setOpen(true);
     setError(null);
 
     if (!signedIn) {
@@ -263,7 +267,7 @@ export function AidraPanel({
   }
 
   return (
-    <aside aria-label={assistantName} className={styles.panel}>
+    <aside aria-label={assistantName} className={open ? `${styles.panel} ${styles.open}` : styles.panel}>
       <div className={styles.header}>
         <LogoMark size={32} />
         <span className={styles.name}>{assistantName}</span>
@@ -277,6 +281,9 @@ export function AidraPanel({
               New
             </button>
           ) : null}
+          <button type="button" className={styles.hide} onClick={() => setOpen(false)} aria-label="Hide the conversation">
+            <CloseIcon />
+          </button>
         </span>
       </div>
 
@@ -302,6 +309,15 @@ export function AidraPanel({
       ) : null}
 
       <form className={styles.composer} onSubmit={send}>
+        <button
+          type="button"
+          className={styles.expand}
+          onClick={() => setOpen((o) => !o)}
+          aria-label={open ? "Hide the conversation" : "Show the conversation"}
+          aria-expanded={open}
+        >
+          <ChatIcon />
+        </button>
         <label htmlFor="ask-aidra" className="visually-hidden">
           Ask {assistantName}
         </label>

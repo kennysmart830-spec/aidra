@@ -20,7 +20,25 @@ Live canvas: [Aidra app design](https://claude.ai/artifact/AeeBcT2CqRabGe9z77yCh
 | needs-you-border | #EBD3A8 | Approval card border |
 | needs-you-text | #8A5A00 | "Needs you" labels |
 | urgent | #B42318 | Truly urgent items only |
-| dark-bg | #0F1012 | Dark mode background |
+| dark-bg | #0F1012 | Dark mode background (same as dark `paper` below) |
+
+### Dark mode
+
+Opens in the device's own setting; a sun/moon button switches it, remembered per device. Same roles, so every
+screen works in both. All text pairs meet WCAG AA (4.5:1); evergreen on its tint is 5.2:1, on a card 6.6:1.
+Code: `darkColors` in `packages/core/src/tokens.ts`, `:root[data-theme="dark"]` in `apps/web/app/globals.css`.
+
+| Token | Dark value |
+| --- | --- |
+| paper | #0F1012 |
+| card | #1B1E22 |
+| border / border-strong | #2E3238 / #444A52 |
+| ink / ink-body / ink-secondary | #F1EFE9 / #DCD9D2 / #C8C5BE |
+| ink-muted | #A2A6AD |
+| evergreen / pressed / tint | #54B495 / #6CC4A6 / #1F3530 |
+| on-accent (text on evergreen) | #0B1A15 |
+| needs-you bg / border / text | #2B2417 / #5C4726 / #E7B765 |
+| urgent / urgent bg / urgent text | #FF8A80 / #3A1D1B / #FFB4AB |
 
 ## Type
 
@@ -48,7 +66,11 @@ Live canvas: [Aidra app design](https://claude.ai/artifact/AeeBcT2CqRabGe9z77yCh
 6. Set-up in 3 minutes.
 7. Large text support, strong contrast, 44 pt touch targets.
 
-Desktop: left sidebar, the day in the middle, Aidra's panel on the right.
+Desktop: left sidebar, the page in the middle, Aidra's panel on the right (on every page).
+
+Phone-size web (up to 720 px): a tab bar fixed at the bottom (Today, Inbox, Tasks, Activity, You), and Aidra's chat
+box with the mic fixed just above it on every page, never needing a scroll. Tapping the chat icon (or sending)
+opens the conversation over the page. Up to 1100 px the chat box is fixed at the bottom beside the sidebar.
 
 ## Screens so far
 
@@ -58,4 +80,5 @@ Desktop: left sidebar, the day in the middle, Aidra's panel on the right.
 | Phone: Welcome | Welcome.dc.html |
 | Phone: Today | Today.dc.html |
 | Phone: Talk to Aidra | Talk.dc.html |
+| Built screens (web, phone size and desktop, light and dark): Inbox, Tasks, Activity, chat open, Today in dark | Built.dc.html |
 | Desktop: Today | Desktop.dc.html |

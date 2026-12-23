@@ -1,43 +1,7 @@
-.shell {
-  min-height: 100vh;
-  display: flex;
-  flex-wrap: wrap;
-}
 
-.main {
-  flex: 999 1 560px;
-  min-width: 0;
-  padding: 40px 48px;
-  display: flex;
-  flex-direction: column;
-  gap: 28px;
-}
 
-.topRow {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
 
-.signIn {
-  height: 40px;
-  padding: 0 18px;
-  border-radius: 20px;
-  background: var(--evergreen);
-  color: #ffffff;
-  font-size: 14px;
-  font-weight: 600;
-  text-decoration: none;
-  display: inline-flex;
-  align-items: center;
-}
 
-.signIn:hover {
-  background: var(--evergreen-pressed);
-  color: #ffffff;
-}
 
 .demoBanner {
   margin: 0;
@@ -83,10 +47,6 @@
 }
 
 @media (max-width: 720px) {
-  .main {
-    padding: 28px 20px;
-  }
-
   .greeting {
     font-size: 32px;
   }

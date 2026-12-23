@@ -87,13 +87,13 @@
 .error {
   margin: 0;
   font-size: 14px;
-  color: #b42318;
+  color: var(--danger);
 }
 
 .mainBadge {
   font-size: 12px;
   font-weight: 600;
-  color: #6b4600;
+  color: var(--warning-text);
   background: var(--needs-bg);
   border: 1px solid var(--needs-border);
   border-radius: 999px;

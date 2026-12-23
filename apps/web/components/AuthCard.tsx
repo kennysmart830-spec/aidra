@@ -20,7 +20,16 @@ function GoogleIcon() {
 }
 
 /** Sign in, or create an account: Google, or email and password. */
-export function AuthCard({ googleEnabled, initialMode = "sign-in" }: { googleEnabled: boolean; initialMode?: Mode }) {
+export function AuthCard({
+  googleEnabled,
+  initialMode = "sign-in",
+  aiNote,
+}: {
+  googleEnabled: boolean;
+  initialMode?: Mode;
+  /** Said plainly when free AI services that may train on chat are connected. */
+  aiNote?: string;
+}) {
   const [mode, setMode] = useState<Mode>(initialMode);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -205,6 +214,7 @@ export function AuthCard({ googleEnabled, initialMode = "sign-in" }: { googleEna
         ) : (
           <p className={styles.small}>Aidra never trains AI on your data. You can download or delete it any time.</p>
         )}
+        {aiNote ? <p className={styles.small}>{aiNote}</p> : null}
       </form>
     </div>
   );

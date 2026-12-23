@@ -30,7 +30,7 @@ export async function api(path: string, init: RequestInit = {}): Promise<Respons
   const cookie = await Promise.resolve()
     .then(() => authClient.getCookie())
     .catch(() => "");
-  return fetch(`${API_URL}${path}`, {
+  const res = await fetch(`${API_URL}${path}`, {
     ...init,
     headers: {
       ...(init.headers as Record<string, string> | undefined),
@@ -38,4 +38,8 @@ export async function api(path: string, init: RequestInit = {}): Promise<Respons
     },
     credentials: "omit",
   });
+  // Signed out on the server (for example after 24 hours away): check the
+  // session again, so every screen shows sign-in.
+  if (res.status === 401 && cookie) authClient.$store.notify("$sessionSignal");
+  return res;
 }

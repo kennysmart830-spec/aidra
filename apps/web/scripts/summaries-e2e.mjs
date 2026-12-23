@@ -82,14 +82,24 @@ check("an answer that isn't the JSON asked for gives no summary", r.body.status 
 // 5. With the AI down: no summary, tried again later
 threads = threads.map((t) => (t.id === "travel" ? { ...t, messages: [...t.messages, { ...m("t5", "Ada <ada@example.com>", "Travel note 5.", 0.5), subject: "Travel" }] } : t));
 await seed();
-await aiMode({ claude: "down", summary: "ok" });
+await aiMode({ claude: "down", gemini: "down", openrouter: "down", summary: "ok" });
 r = await summary("travel");
 check("with the AI down there's no summary", r.body.status === "unavailable" && r.body.reason === "ai_down", JSON.stringify(r.body));
-await aiMode({ claude: "ok" });
+await aiMode({ claude: "ok", gemini: "ok", openrouter: "ok" });
 r = await summary("travel");
 check("…and it is tried again once the AI is back", r.body.status === "ready" && r.body.cached === false, JSON.stringify(r.body));
 
-// 6. Read-only
+// 6. With Claude down, the free brains (which may train on what they're sent) never see the mail
+threads = threads.map((t) => (t.id === "travel" ? { ...t, messages: [...t.messages, { ...m("t6", "Ada <ada@example.com>", "Travel note 6.", 0.2), subject: "Travel" }] } : t));
+await seed();
+await fetch(fakeAi + "/__mode", { method: "POST", body: JSON.stringify({}) });
+await aiMode({ claude: "down", summary: "ok" });
+r = await summary("travel");
+const freeCalls = (await (await fetch(fakeAi + "/__log")).json()).filter((c) => c.service === "openrouter" || c.service === "gemini");
+check("with Claude down, no free brain is sent the mail: no summary just now", r.body.status === "unavailable" && freeCalls.length === 0, JSON.stringify(r.body) + " " + JSON.stringify(freeCalls.map((c) => c.service)));
+await aiMode({ claude: "ok" });
+
+// 7. Read-only
 const gmailLog = await (await fetch(fakeGmail + "/__log")).json();
 check("Gmail was only read, never changed", gmailLog.length > 0 && gmailLog.every((l) => l.startsWith("GET ")));
 

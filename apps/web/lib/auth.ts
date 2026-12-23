@@ -13,6 +13,9 @@ const googleClientSecret = process.env.GOOGLE_CLIENT_SECRET;
 /** True once the Google Cloud client ID and secret are set in the environment. */
 export const googleSignInConfigured = Boolean(googleClientId && googleClientSecret);
 
+/** How long a session lasts without use: 24 hours. */
+export const SESSION_IDLE_SECONDS = 60 * 60 * 24;
+
 export const auth = betterAuth({
   appName: "Aidra",
   // BETTER_AUTH_SECRET and BETTER_AUTH_URL are read from the environment.
@@ -67,8 +70,10 @@ export const auth = betterAuth({
     },
   },
   session: {
-    expiresIn: 60 * 60 * 24 * 60, // 60 days
-    updateAge: 60 * 60 * 24, // refreshed once a day while in use
+    // Away for more than 24 hours means signing in again (owner's rule, 22 Dec).
+    // Each use within the day pushes the end back, at most once an hour.
+    expiresIn: SESSION_IDLE_SECONDS,
+    updateAge: 60 * 60,
   },
   socialProviders: googleSignInConfigured
     ? {

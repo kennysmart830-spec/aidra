@@ -15,7 +15,7 @@ import { createHash } from "node:crypto";
 import http from "node:http";
 
 const port = Number(process.argv[2] ?? 4466);
-let mode = { claude: "ok", backup: "ok", openrouter: "ok", triage: "ok", extract: "ok", summary: "ok" };
+let mode = { claude: "ok", backup: "ok", openrouter: "ok", gemini: "ok", triage: "ok", extract: "ok", summary: "ok", unavailable: [] };
 let log = [];
 
 const CLAUDE_REPLY = ["Your 3pm with Ada ", "is moved to Thursday ", "at 10:00, and I told her."];
@@ -27,6 +27,59 @@ const json = (res, status, body) => {
 };
 const sse = (res) => res.writeHead(200, { "content-type": "text/event-stream" });
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+const USAGE = {
+  summary: { input_tokens: 900, output_tokens: 60 },
+  extract: { input_tokens: 600, output_tokens: 120 },
+  triage: { input_tokens: 400, output_tokens: 80 },
+};
+
+/**
+ * Background jobs (mail sorting, summaries, promise finding), answered the same way whichever endpoint
+ * asks (Claude, Gemini or OpenRouter). Returns null for anything that isn't one of these jobs.
+ */
+function jobAnswer(systemText, user, entry, data) {
+  // Thread summaries: names the people who wrote (from the thread), and asks the user to reply when a
+  // message has a question. Modes: summary "ok", "bad" (not JSON), "invent" (a name not in the thread).
+  if (systemText.startsWith("You summarise an email thread")) {
+    const subject = /<thread subject="([^"]*)">/.exec(user)?.[1] ?? "";
+    const names = [...new Set([...user.matchAll(/<message from="([A-Z][a-z]+) \(/g)].map((m) => m[1]))];
+    entry.summary = subject;
+    const summary = mode.summary === "invent" ? "Ada and Tunde agreed it on Monday." : `${names.join(" and ") || "People"} wrote about ${subject.toLowerCase()}.`;
+    // Only the newest message counts: if it asks something, the user is asked to reply to its writer.
+    const last = [...user.matchAll(/<message from="([^"]+?)(?: \([^)]*\))?" [^>]*>\n([\s\S]*?)\n<\/message>/g)].at(-1);
+    const askedOfYou = last && last[2].trim().endsWith("?") ? `Reply to ${last[1]}.` : "";
+    const text = mode.summary === "bad" ? "This thread is about a budget." : JSON.stringify({ summary, askedOfYou });
+    return { text, usage: USAGE.summary };
+  }
+  // Promise finding: every "I'll / I will / I'm going to …" sentence in a message becomes a promise,
+  // with the first "by X / on X / tomorrow / today / end of the week / in N days" as when.
+  // Modes: extract "ok", "bad" (not JSON), "invent" (a quote that isn't in the email).
+  if (systemText.startsWith("You find promises")) {
+    const blocks = [...user.matchAll(/<message id="([^"]+)" sent="[^"]+">\nTo: [^\n]*\nSubject: [^\n]*\n([\s\S]*?)\n<\/message>/g)];
+    entry.extract = blocks.map((b) => b[1]);
+    const results = [];
+    for (const [, id, text] of blocks) {
+      for (const sentence of text.match(/\b(I'll|I will|I'm going to)[^.!?\n]*[.!?]?/g) ?? []) {
+        const when = /\b(by [A-Za-z]+|tomorrow|today|end of the week|in \d+ days|on [A-Z][a-z]+)\b/.exec(sentence)?.[1] ?? "";
+        const title = sentence.replace(/^(I'll|I will|I'm going to)\s+/, "").replace(/[.!?]$/, "").replace(/\s+(by|on) [A-Za-z]+$/, "");
+        results.push({ messageId: id, title: title.charAt(0).toUpperCase() + title.slice(1), for: "", quote: mode.extract === "invent" ? "I'll buy the team lunch on Friday." : sentence, when });
+      }
+    }
+    const text = mode.extract === "bad" ? "Here are the promises: one about a deck." : JSON.stringify({ results });
+    return { text, usage: USAGE.extract };
+  }
+  if (systemText.startsWith("You sort email threads")) {
+    const threads = [...user.matchAll(/<thread id="([^"]+)">\nSubject: (.*)/g)].map((m) => ({ id: m[1], subject: m[2] }));
+    entry.triage = threads.map((t) => t.id);
+    entry.thinking = data.thinking?.type;
+    let results = threads.map((t) => ({ id: t.id, bucket: /\[(act_now|reply|waiting_on|read_later)\]/.exec(t.subject)?.[1] ?? "reply", reason: `Sorted by the fake AI: ${t.subject}` }));
+    if (mode.triage === "partial") results = results.slice(0, 1);
+    const text = mode.triage === "bad" ? "I think the first one is urgent!" : JSON.stringify({ results });
+    return { text, usage: USAGE.triage };
+  }
+  return null;
+}
 
 http
   .createServer(async (req, res) => {
@@ -48,60 +101,13 @@ http
       // Mail sorting (a one-off, non-streamed request). Each thread gets the bucket written in its
       // subject as "[act_now]" etc. (else "reply"). Modes: triage "ok", "bad" (not JSON), "partial" (first thread only).
       const systemText = typeof data.system === "string" ? data.system : (data.system ?? []).map((b) => b.text).join("\n");
-      // Thread summaries: names the people who wrote (from the thread), and asks the user to reply when a
-      // message has a question. Modes: summary "ok", "bad" (not JSON), "invent" (a name not in the thread).
-      if (systemText.startsWith("You summarise an email thread")) {
-        const user = data.messages[0].content;
-        const subject = /<thread subject="([^"]*)">/.exec(user)?.[1] ?? "";
-        const names = [...new Set([...user.matchAll(/<message from="([A-Z][a-z]+) \(/g)].map((m) => m[1]))];
-        log[log.length - 1].summary = subject;
-        const summary = mode.summary === "invent" ? "Ada and Tunde agreed it on Monday." : `${names.join(" and ") || "People"} wrote about ${subject.toLowerCase()}.`;
-        // Only the newest message counts: if it asks something, the user is asked to reply to its writer.
-        const last = [...user.matchAll(/<message from="([^"]+?)(?: \([^)]*\))?" [^>]*>\n([\s\S]*?)\n<\/message>/g)].at(-1);
-        const askedOfYou = last && last[2].trim().endsWith("?") ? `Reply to ${last[1]}.` : "";
-        const text = mode.summary === "bad" ? "This thread is about a budget." : JSON.stringify({ summary, askedOfYou });
+      const job = jobAnswer(systemText, data.messages[0].content, log[log.length - 1], data);
+      if (job)
         return json(res, 200, {
-          id: "msg_summary", type: "message", role: "assistant", model: data.model, stop_reason: "end_turn", stop_sequence: null,
-          content: [{ type: "text", text }],
-          usage: { input_tokens: 900, output_tokens: 60, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 },
+          id: "msg_job", type: "message", role: "assistant", model: data.model, stop_reason: "end_turn", stop_sequence: null,
+          content: [{ type: "text", text: job.text }],
+          usage: { ...job.usage, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 },
         });
-      }
-      // Promise finding: every "I'll / I will / I'm going to …" sentence in a message becomes a promise,
-      // with the first "by X / on X / tomorrow / today / end of the week / in N days" as when.
-      // Modes: extract "ok", "bad" (not JSON), "invent" (a quote that isn't in the email).
-      if (systemText.startsWith("You find promises")) {
-        const user = data.messages[0].content;
-        const blocks = [...user.matchAll(/<message id="([^"]+)" sent="[^"]+">\nTo: [^\n]*\nSubject: [^\n]*\n([\s\S]*?)\n<\/message>/g)];
-        log[log.length - 1].extract = blocks.map((b) => b[1]);
-        const results = [];
-        for (const [, id, text] of blocks) {
-          for (const sentence of text.match(/\b(I'll|I will|I'm going to)[^.!?\n]*[.!?]?/g) ?? []) {
-            const when = /\b(by [A-Za-z]+|tomorrow|today|end of the week|in \d+ days|on [A-Z][a-z]+)\b/.exec(sentence)?.[1] ?? "";
-            const title = sentence.replace(/^(I'll|I will|I'm going to)\s+/, "").replace(/[.!?]$/, "").replace(/\s+(by|on) [A-Za-z]+$/, "");
-            results.push({ messageId: id, title: title.charAt(0).toUpperCase() + title.slice(1), for: "", quote: mode.extract === "invent" ? "I'll buy the team lunch on Friday." : sentence, when });
-          }
-        }
-        const text = mode.extract === "bad" ? "Here are the promises: one about a deck." : JSON.stringify({ results });
-        return json(res, 200, {
-          id: "msg_extract", type: "message", role: "assistant", model: data.model, stop_reason: "end_turn", stop_sequence: null,
-          content: [{ type: "text", text }],
-          usage: { input_tokens: 600, output_tokens: 120, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 },
-        });
-      }
-      if (systemText.startsWith("You sort email threads")) {
-        const user = data.messages[0].content;
-        const threads = [...user.matchAll(/<thread id="([^"]+)">\nSubject: (.*)/g)].map((m) => ({ id: m[1], subject: m[2] }));
-        log[log.length - 1].triage = threads.map((t) => t.id);
-        log[log.length - 1].thinking = data.thinking?.type;
-        let results = threads.map((t) => ({ id: t.id, bucket: /\[(act_now|reply|waiting_on|read_later)\]/.exec(t.subject)?.[1] ?? "reply", reason: `Sorted by the fake AI: ${t.subject}` }));
-        if (mode.triage === "partial") results = results.slice(0, 1);
-        const text = mode.triage === "bad" ? "I think the first one is urgent!" : JSON.stringify({ results });
-        return json(res, 200, {
-          id: "msg_triage", type: "message", role: "assistant", model: data.model, stop_reason: "end_turn", stop_sequence: null,
-          content: [{ type: "text", text }],
-          usage: { input_tokens: 400, output_tokens: 80, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 },
-        });
-      }
       // The checks the real API makes on a tool conversation.
       const blocks = (m) => (Array.isArray(m.content) ? m.content : []);
       const hasToolBlocks = data.messages.some((m) => blocks(m).some((b) => b.type === "tool_use" || b.type === "tool_result"));
@@ -133,7 +139,8 @@ http
       log[log.length - 1].tools = (data.tools ?? []).map((t) => t.name);
       log[log.length - 1].toolChoice = data.tool_choice?.type ?? "auto";
       if (toolResult) log[log.length - 1].toolResult = toolResult.content;
-      if (data.tools && ask && data.tool_choice?.type !== "none") {
+      // Like a real model, it only calls a tool it was offered.
+      if (data.tools && ask && data.tools.some((t) => t.name === ask[1]) && data.tool_choice?.type !== "none") {
         // Ask for a tool, as Claude does: a short progress note (a thinking
         // block, signed for this exact conversation), then the tool call.
         const signature = prefixSignature(data.messages.length);
@@ -164,19 +171,70 @@ http
       return res.end();
     }
 
-    const chat = url.pathname.match(/^\/(v1|openrouter)\/chat\/completions$/);
+    const chat = url.pathname.match(/^\/(v1|openrouter|gemini)\/chat\/completions$/);
     if (chat) {
-      const service = chat[1] === "v1" ? "backup" : "openrouter";
+      const service = chat[1] === "v1" ? "backup" : chat[1];
       const continuing = data.messages[0].content.includes("<reply_so_far>");
-      log.push({ service, model: data.model, models: data.models, continuing });
+      log.push({
+        service, model: data.model, models: data.models, continuing, tools: (data.tools ?? []).map((t) => t.function.name), toolChoice: data.tool_choice,
+        system: String(data.messages[0].content),
+        history: data.messages.filter((m) => m.role === "user" || m.role === "assistant").map((m) => m.content ?? ""),
+      });
       if (mode[service] === "auth") return json(res, 401, { error: { message: "bad key" } });
       if (mode[service] === "down") return json(res, 503, { error: { message: "down" } });
+      // OpenRouter's free daily allowance used up (per account; resets at the time in the header).
+      if (mode[service] === "cap") {
+        res.writeHead(429, { "content-type": "application/json", "x-ratelimit-reset": String(Date.now() + 3 * 3600_000) });
+        return res.end(JSON.stringify({ error: { message: "Rate limit exceeded: free-models-per-day" } }));
+      }
+      // Gemini 3, as Google documents it: every tool call sent back must carry the thought signature it came
+      // with (tool_calls[].extra_content.google.thought_signature), and a tool-call turn may not carry text.
+      if (service === "gemini") {
+        for (const m of data.messages.filter((m) => m.role === "assistant" && m.tool_calls)) {
+          if (m.tool_calls.some((c) => c.extra_content?.google?.thought_signature !== `sig-${c.function.name}`))
+            return json(res, 400, { error: { message: "Function call is missing a thought_signature in functionCall parts." } });
+          if (m.content) return json(res, 400, { error: { message: "A function call turn may not include text." } });
+        }
+      }
+      // A model that isn't available on the account (e.g. not on the free tier): every model whose name is in
+      // mode.unavailable fails, so the rotation moves on.
+      if ((mode.unavailable ?? []).includes(data.model)) return json(res, 404, { error: { message: `model ${data.model} not found` } });
+      const job = jobAnswer(String(data.messages[0].content), String(data.messages[1]?.content ?? ""), log[log.length - 1], data);
       sse(res);
-      const parts = data.max_tokens <= 200 ? ["ready"] : continuing ? BACKUP_REPLY : ["Here is a full answer from the backup."];
+      const chunk = (delta, extra = {}) => res.write(`data: ${JSON.stringify({ model: data.model, choices: [{ delta, ...extra }] })}\n\n`);
+      const last = data.messages[data.messages.length - 1];
+      const typed = [...data.messages].reverse().find((m) => m.role === "user");
+      // Tools, OpenAI style: "TOOL <name> <json>" in the newest user message asks for that tool (ping for the
+      // status check); after the tool result, the answer is "Tool said: <result>".
+      const ask = /TOOL (\w+) (\{.*\})/.exec(typed?.content ?? "") ?? (/ping tool/.test(typed?.content ?? "") ? [null, "ping", "{}"] : null);
+      if (job) {
+        chunk({ content: job.text });
+        chunk({}, { finish_reason: "stop" });
+        res.write(`data: ${JSON.stringify({ model: data.model, choices: [], usage: { prompt_tokens: job.usage.input_tokens, completion_tokens: job.usage.output_tokens } })}\n\n`);
+        res.write("data: [DONE]\n\n");
+        return res.end();
+      }
+      if (data.tools && ask && data.tools.some((t) => t.function.name === ask[1]) && last.role !== "tool" && data.tool_choice !== "none") {
+        if (service === "gemini") {
+          // Gemini: a short note, then the whole call in one piece, no index, with its thought signature;
+          // the round ends with finish_reason "stop".
+          chunk({ content: "One moment. " });
+          chunk({ tool_calls: [{ id: `call_${log.length}`, type: "function", function: { name: ask[1], arguments: ask[2] }, extra_content: { google: { thought_signature: `sig-${ask[1]}` } } }] }, { finish_reason: "stop" });
+        } else {
+          chunk({ tool_calls: [{ index: 0, id: `call_${log.length}`, type: "function", function: { name: ask[1], arguments: "" } }] });
+          chunk({ tool_calls: [{ index: 0, function: { arguments: ask[2] } }] }, { finish_reason: "tool_calls" });
+        }
+        res.write("data: [DONE]\n\n");
+        return res.end();
+      }
+      if (last.role === "tool") log[log.length - 1].toolResult = last.content;
+      const parts =
+        last.role === "tool" ? [data.max_tokens <= 200 ? "ready" : `Tool said: ${last.content}`] : data.max_tokens <= 200 ? ["ready"] : continuing ? BACKUP_REPLY : [`Here is a full answer from ${service === "gemini" ? "Gemini" : "the backup"}.`];
       for (const text of parts) {
-        res.write(`data: ${JSON.stringify({ model: data.model, choices: [{ delta: { content: text } }] })}\n\n`);
+        chunk({ content: text });
         await wait(10);
       }
+      chunk({}, { finish_reason: "stop" });
       res.write(`data: ${JSON.stringify({ model: data.model, choices: [], usage: { prompt_tokens: 60, completion_tokens: 12 } })}\n\n`);
       res.write("data: [DONE]\n\n");
       return res.end();

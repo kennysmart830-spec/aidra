@@ -76,4 +76,9 @@ check("signed-out phone can no longer use the account", (await phone("/api/devic
 check("delete needs confirmation", (await laptop("/api/account", { method: "DELETE", body: "{}" })).status === 400);
 check("delete account", (await laptop("/api/account", { method: "DELETE", body: JSON.stringify({ confirm: "DELETE" }) })).ok);
 check("deleted account can no longer sign in", (await laptop("/api/devices")).status === 401);
+{
+  const page = await (await fetch(base + "/sign-in")).text();
+  check("without free AI services, the sign-in page has no free-AI note", page.includes("never train AI") && !page.includes("free AI services"));
+}
+
 console.log(failures === 0 ? "\nALL PASSED" : `\n${failures} FAILED`);

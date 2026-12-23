@@ -129,8 +129,8 @@
   margin: 0;
   padding: 10px 12px;
   border-radius: 12px;
-  background: #fdecea;
-  color: #8c1d13;
+  background: var(--danger-bg);
+  color: var(--danger-text);
   font-size: 14px;
   line-height: 1.45;
 }
@@ -140,7 +140,7 @@
   border-radius: 25px;
   border: none;
   background: var(--evergreen);
-  color: #ffffff;
+  color: var(--on-accent);
   font-size: 16px;
   font-weight: 600;
 }

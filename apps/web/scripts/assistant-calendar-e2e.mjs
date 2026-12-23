@@ -57,7 +57,11 @@ const needsYouTitles = async () => (await (await me("/api/needs-you")).json()).i
 let reply = await say(token, tool("list_events", { date: tomorrow }));
 check("Aidra lists tomorrow's events with their ids", reply.includes('"id":"gym"') && reply.includes('"id":"board"') && reply.includes('"start":"07:00"'), reply.slice(0, 160));
 const calls = await (await fetch(fakeAi + "/__log")).json();
-check("the calendar tools are offered to Claude", calls[0]?.tools?.join(",") === "list_events,create_event,move_event,cancel_event", JSON.stringify(calls[0]?.tools));
+check(
+  "the calendar tools are offered to Claude, with reminders and tasks (no mail tools without Gmail)",
+  calls[0]?.tools?.join(",") === "list_events,create_event,move_event,cancel_event,create_reminder,list_reminders,snooze_reminder,complete_reminder,add_task,list_tasks,complete_task",
+  JSON.stringify(calls[0]?.tools),
+);
 
 // 2. A private event is added at once
 reply = await say(token, tool("create_event", { title: "Focus time", start: `${tomorrow}T10:00`, duration_minutes: 60 }));
@@ -122,7 +126,7 @@ const claudeCalls = loop.filter((c) => c.service === "claude");
 check(
   "after 6 tool rounds Aidra answers, keeping the same tools",
   claudeCalls.length === 7 &&
-    claudeCalls.every((c) => c.tools?.length === 4) &&
+    claudeCalls.every((c) => c.tools?.length === 11) &&
     claudeCalls.slice(0, 6).every((c) => c.toolChoice === "auto") &&
     claudeCalls[6].toolChoice === "none" &&
     reply.startsWith("Tool said:"),
@@ -134,7 +138,11 @@ check("no brain failed or handed over during the tool rounds", loop.every((c) =>
 await fetch(fakeAi + "/__mode", { method: "POST", body: JSON.stringify({}) });
 reply = await say(noCalendarToken, tool("create_event", { title: "X", start: `${tomorrow}T10:00` }));
 const noCalCalls = await (await fetch(fakeAi + "/__log")).json();
-check("a user without a calendar gets no calendar tools", noCalCalls[0]?.tools?.length === 0 && !reply.includes("Tool said"), JSON.stringify(noCalCalls[0]));
+check(
+  "a user without a calendar gets no calendar tools (only reminders and tasks)",
+  !noCalCalls[0]?.tools?.includes("create_event") && noCalCalls[0]?.tools?.includes("create_reminder") && !reply.includes("Tool said"),
+  JSON.stringify(noCalCalls[0]),
+);
 
 console.log(failures === 0 ? "ALL PASSED" : `${failures} FAILED`);
 process.exit(failures === 0 ? 0 : 1);
