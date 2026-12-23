@@ -16,7 +16,9 @@ import {
   modelForJob,
   REST_MS,
   restUntil,
+  MODELS,
   rotatesModels,
+  routeRequest,
   shiftOrder,
   type AiJob,
   type Brain,
@@ -62,6 +64,15 @@ export function chatMayReachTrainingBrain(): boolean {
 export const TRAINING_NOTE =
   "While Aidra is in early testing, some chat messages may be answered by free AI services (Google Gemini, OpenRouter) that can use them to improve their models. Your email and calendar are never sent to them.";
 
+/** The fast model on a Claude brain: Claude Haiku 5.5 (AIDRA_MODEL_FAST overrides it). */
+function fastModelFor(brain: Brain): string {
+  const fast = process.env.AIDRA_MODEL_FAST || MODELS.haiku;
+  return brain.kind === "anthropic" ? fast : gatewayModelId(fast);
+}
+
+/** Smart routing is on unless AIDRA_SMART_ROUTING=off. */
+const smartRouting = () => process.env.AIDRA_SMART_ROUTING !== "off";
+
 /** "shifts" when at least one AI service is connected, "demo" otherwise. */
 export type BrainMode = "shifts" | "demo";
 
@@ -98,6 +109,8 @@ interface BrainInput {
   system: string;
   messages: Anthropic.MessageParam[];
   maxTokens: number;
+  /** Smart routing chose the fast model for this request (Claude brains only). */
+  fast?: boolean;
   /** Tools this reply may use, and how to run them. */
   tools?: {
     definitions: readonly Anthropic.Tool[];
@@ -112,6 +125,12 @@ interface BrainResult {
   /** How many rounds of tool calls ran before the answer. */
   toolRounds?: number;
 }
+
+/** The fast model reached for something it wasn't given: the reply starts again on the advanced model. */
+class HandToAdvanced extends Error {}
+
+/** A fast reply that says it can't help, so the advanced model (with every tool) gets the request instead. */
+const CANT = /\b(can'?t|cannot|can not|unable to|not able to|don'?t have (access|a way)|no (access|way) to|isn'?t something I can)\b/i;
 
 /** Thrown when a brain says nothing for too long. */
 class QuietError extends Error {}
@@ -148,6 +167,7 @@ async function* runClaude(brain: Brain, input: BrainInput): AsyncGenerator<strin
     outputTokens: 0,
     cacheReadTokens: 0,
   };
+  const model = input.fast ? fastModelFor(brain) : brain.model;
   try {
     for (let round = 0; ; round++) {
       // The tools stay the same on every round: Claude's thinking is tied to the
@@ -156,7 +176,7 @@ async function* runClaude(brain: Brain, input: BrainInput): AsyncGenerator<strin
       const lastRound = round >= MAX_TOOL_ROUNDS;
       const stream = client.messages.stream(
         {
-          model: brain.model,
+          model,
           max_tokens: input.maxTokens,
           system: input.system,
           messages,
@@ -166,7 +186,9 @@ async function* runClaude(brain: Brain, input: BrainInput): AsyncGenerator<strin
                 ...(lastRound ? { tool_choice: { type: "none" as const } } : {}),
               }
             : {}),
-          thinking: { type: "between_tools" },
+          // Sonnet 5.5: thinking only between tool calls. Haiku 5.5 doesn't take "between_tools"; it runs
+          // with thinking off, which it allows at effort high or lower.
+          thinking: input.fast ? { type: "disabled" } : { type: "between_tools" },
           output_config: { effort: "low" },
           cache_control: { type: "ephemeral" },
         },
@@ -186,7 +208,7 @@ async function* runClaude(brain: Brain, input: BrainInput): AsyncGenerator<strin
       const calls = final.content.filter((b): b is Anthropic.ToolUseBlock => b.type === "tool_use");
       if (final.stop_reason !== "tool_use" || calls.length === 0 || !input.tools || lastRound) {
         return {
-          model: brain.model,
+          model,
           usage,
           refused: final.stop_reason === "refusal",
           toolRounds: round,
@@ -659,6 +681,44 @@ export async function* streamReply(req: ReplyRequest): AsyncGenerator<string> {
   const privateTools = toolsFor(true);
   const publicTools = toolsFor(false);
 
+  /** The fast route's tools: the user's own reminders and tasks only. Anything else hands over to the advanced model. */
+  const fastDefinitions = [...REMINDER_TOOLS, ...TASK_TOOLS] as readonly Anthropic.Tool[];
+  const fastTools: BrainInput["tools"] = {
+    definitions: fastDefinitions,
+    run: async (name, input) => {
+      if (!fastDefinitions.some((d) => d.name === name)) throw new HandToAdvanced(`asked for ${name}`);
+      return privateTools!.run(name, input);
+    },
+  };
+  /**
+   * Runs the fast model, holding the reply back. Done, or handed over (before anything acted: a tool it wasn't
+   * offered, or "I can't" in a reply that changed nothing).
+   */
+  async function tryFastRoute(
+    brain: Brain,
+    fastInput: BrainInput,
+  ): Promise<{ done: true; text: string; result: BrainResult } | { done: false; why: string }> {
+    const actedBefore = acted.length;
+    let text = "";
+    try {
+      const run = runBrain(brain, fastInput);
+      for (;;) {
+        const step = await run.next();
+        if (step.done) {
+          await recordUsage(req.userId, step.value.model, step.value.usage).catch((e) => console.error("Could not record AI usage:", e));
+          if (acted.length === actedBefore && CANT.test(text)) return { done: false, why: "said it couldn't" };
+          return { done: true, text, result: step.value };
+        }
+        text += step.value;
+      }
+    } catch (error) {
+      if (error instanceof HandToAdvanced && acted.length === actedBefore) return { done: false, why: error.message };
+      throw error;
+    }
+  }
+
+  // Simple requests go to the fast model; anything needing judgement to the advanced one.
+  const route = smartRouting() ? routeRequest(req.userText) : "advanced";
   let said = "";
   for (const brain of order) {
     const continuing = said.length > 0;
@@ -666,17 +726,34 @@ export async function* streamReply(req: ReplyRequest): AsyncGenerator<string> {
     // brain that may train on it.
     if (usedPrivateData && brain.trainsOnData) continue;
     const system = brain.trainsOnData ? publicSystem : privateSystem;
-    const input: BrainInput = {
+    const claude = brain.kind === "anthropic" || brain.kind === "gateway-claude";
+    const baseInput: BrainInput = {
       system: continuing ? `${system}\n\n${continuationNote(said)}` : system,
       messages: brain.trainsOnData ? publicMessages : privateMessages,
       maxTokens: MAX_TOKENS,
       tools: brain.trainsOnData ? publicTools : privateTools,
     };
-    // When carrying on, hold back the first words to drop any repeated opening.
-    let held = continuing ? "" : null;
+    let input = baseInput;
     try {
+      // The fast route (Claude brains, a fresh reply): only the reminder and task tools, and the reply is held
+      // back until it's finished. If the fast model reaches for any other tool, or says it can't help, nothing has
+      // acted yet, so the reply starts again on the advanced model.
+      if (claude && route === "fast" && !continuing) {
+        const fast = await tryFastRoute(brain, { ...baseInput, fast: true, tools: fastTools });
+        if (fast.done) {
+          if (historyPrivate && !brain.trainsOnData) markPrivate();
+          delete health[brain.id];
+          said += fast.text;
+          yield fast.text;
+          if (fast.result.refused) yield* afterRefusal(req, baseInput, said);
+          return;
+        }
+        console.log(`Smart routing: the fast model handed "${fast.why}" to the advanced model.`);
+      }
       const run = runBrain(brain, input);
       let result: BrainResult;
+      // When carrying on, hold back the first words to drop any repeated opening.
+      let held = continuing ? "" : null;
       for (;;) {
         const step = await run.next();
         // A brain that saw private history writes from private data: its reply is private, and is never handed

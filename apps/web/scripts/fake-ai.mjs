@@ -95,7 +95,7 @@ http
     if (url.pathname === "/__log") return json(res, 200, log);
 
     if (url.pathname === "/v1/messages") {
-      log.push({ service: "claude", model: data.model, continuing: String(data.system).includes("<reply_so_far>") });
+      log.push({ service: "claude", model: data.model, continuing: String(data.system).includes("<reply_so_far>"), thinkingType: data.thinking?.type });
       if (mode.claude === "auth") return json(res, 401, { type: "error", error: { type: "authentication_error", message: "bad key" } });
       if (mode.claude === "down") return json(res, 529, { type: "error", error: { type: "overloaded_error", message: "Overloaded" } });
       // Mail sorting (a one-off, non-streamed request). Each thread gets the bucket written in its
@@ -156,7 +156,12 @@ http
         return res.end();
       }
       send("content_block_start", { index: 0, content_block: { type: "text", text: "" } });
-      const parts = data.max_tokens <= 200 ? ["ready"] : toolResult ? [`Tool said: ${toolResult.content}`] : CLAUDE_REPLY;
+      // A fast model (Haiku) asked something it can't do with the tools it has says so ("NEEDSCALENDAR" in the request).
+      // Like a real model, it says so when it can't do the request with the tools it has: "NEEDSCALENDAR" in the
+      // request, or a "TOOL <name>" it wasn't offered.
+      const notOffered = ask && ask[1] !== "ping" && !(data.tools ?? []).some((t) => t.name === ask[1]);
+      const cantHere = String(data.model).includes("haiku") && ((typed?.content ?? "").includes("NEEDSCALENDAR") || Boolean(notOffered));
+      const parts = data.max_tokens <= 200 ? ["ready"] : toolResult ? [`Tool said: ${toolResult.content}`] : cantHere ? ["Sorry, I can't ", "reach your calendar from here."] : CLAUDE_REPLY;
       for (const [i, text] of parts.entries()) {
         if (mode.claude === "cut" && i === 1) {
           await wait(30);

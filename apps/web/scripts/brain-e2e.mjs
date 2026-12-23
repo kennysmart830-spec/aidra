@@ -24,6 +24,48 @@ let log = await calls();
 check("Claude answers when it is up", reply === "Your 3pm with Ada is moved to Thursday at 10:00, and I told her.", reply);
 check("only Claude was asked", log.length === 1 && log[0].service === "claude" && log[0].model === "anthropic/claude-sonnet-5.5");
 
+// 1b. Smart routing: a simple request goes to the fast model (Claude Haiku 5.5, thinking off),
+// writing and planning to the advanced one (Sonnet 5.5, thinking between tool calls). Cost is recorded per model.
+await mode({ claude: "ok", backup: "ok", openrouter: "ok" });
+reply = await ask("Remind me to call Mum at 5");
+log = await calls();
+check("a simple request goes to the fast model, with thinking off", log[0]?.model === "anthropic/claude-haiku-5.5" && log[0]?.thinkingType === "disabled", JSON.stringify(log[0]));
+const dbUrlRouting = process.env.DATABASE_URL ?? "postgresql://postgres@127.0.0.1:5433/aidra_test";
+const lastCostModel = () =>
+  execFileSync("psql", [dbUrlRouting, "-qtA", "-c", "select model from ai_usage where user_id = '11111111-1111-4111-8111-111111111111' order by at desc limit 1"]).toString().trim();
+check("…and its cost is recorded under the fast model", lastCostModel() === "anthropic/claude-haiku-5.5", lastCostModel());
+await mode({});
+reply = await ask("Draft a reply to Ada about the launch");
+log = await calls();
+check("writing goes to the advanced model, thinking between tool calls", log[0]?.model === "anthropic/claude-sonnet-5.5" && log[0]?.thinkingType === "between_tools", JSON.stringify(log[0]));
+check("…recorded under the advanced model", lastCostModel() === "anthropic/claude-sonnet-5.5", lastCostModel());
+
+// 1c. Defence in depth: on the fast route Haiku gets only the reminder and task tools; if it can't do the
+// request, the reply starts again on Sonnet, and the user only sees Sonnet's answer.
+await mode({});
+// As the calendar test user, so calendar tools exist and must be held back from the fast model.
+reply = (
+  await (
+    await fetch(base + "/api/assistant?stream=0", {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: `Bearer ${process.env.TOKEN_CAL ?? "cal-test-token"}` },
+      body: JSON.stringify({ conversationId: crypto.randomUUID(), text: "Remind me about the NEEDSCALENDAR thing" }),
+    })
+  ).json()
+).message?.text ?? "";
+log = await calls();
+check(
+  "the fast route offers only reminder and task tools, even with a calendar connected",
+  log[0]?.model === "anthropic/claude-haiku-5.5" && log[0]?.tools?.length === 7 && log[0].tools.every((t) => /reminder|task/.test(t)),
+  JSON.stringify(log[0]?.tools),
+);
+check("…while the advanced model gets the calendar tools too", log[1]?.tools?.includes("list_events"), JSON.stringify(log[1]?.tools));
+check(
+  "a fast reply that can't help is handed to the advanced model, which answers",
+  log.length === 2 && log[1]?.model === "anthropic/claude-sonnet-5.5" && reply === "Your 3pm with Ada is moved to Thursday at 10:00, and I told her." && !reply.includes("can't"),
+  `${JSON.stringify(log.map((c) => c.model))} | ${reply}`,
+);
+
 // 2. Claude cut off halfway: the backup carries on from where it stopped.
 await mode({ claude: "cut" });
 reply = await ask("Move my 3pm with Ada to Thursday");
