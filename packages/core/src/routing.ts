@@ -17,7 +17,7 @@ export type Route = "fast" | "advanced";
 
 /** Writing, planning, people, the calendar, money, removing or changing things: always the advanced model. */
 const ADVANCED_WORDS =
-  /\b(write|draft|reply|respond|rewrite|rephrase|word|email|e-mail|letter|message|text|tell|ask|invite|invitation|send|summar\w*|plan\w*|prepare|prep|explain|why|how should|compare|analy\w*|think|decide|advice|advise|recommend|suggest|strategy|proposal|report|translate|brainstorm|ideas?|review|negotiat\w*|apolog\w*|thank|follow[- ]up|chase|meeting|call|move|reschedule|cancel|book|pay|money|budget|invoice|contract|what if|delete|remove|clear|free|busy|available|availability|decline|accept|push|shift|bring forward|schedule|event|calendar|diary|appointment|everything|all)\b/i;
+  /\b(write|draft|reply|respond|rewrite|rephrase|word|email|e-mail|letter|message|text|tell|ask|invite|invitation|send|summar\w*|plan\w*|prepare|prep|explain|why|how should|compare|analy\w*|think|decide|advice|advise|recommend|suggest|strategy|proposal|report|translate|brainstorm|ideas?|review|negotiat\w*|apolog\w*|thank|follow[- ]up|chase|meeting\w*|call\w*|move|reschedule|cancel|book|pay|money|budget|invoice|contract|what if|delete|remove|clear|free|busy|available|availability|decline|accept|push|shift|bring forward|schedule|event\w*|calendar\w*|diary|appointment\w*|everything|all|every)\b/i;
 
 /** Simple, self-contained asks the fast model handles well. */
 const SIMPLE_WORDS =
@@ -31,6 +31,9 @@ const CONFIRMATION = new RegExp(String.raw`^\s*${CONFIRM_WORD}([\s,.!]+${CONFIRM
 const OWN_ORGANISER =
   /^\s*(please\s+)?(remind me|set (a|an) (reminder|alarm)|add (a |an )?(task|reminder|to-?do)|snooze|mark .{0,60} (done|finished)|list my (reminders|tasks|to-?dos)|show my (reminders|tasks|to-?dos)|what are my (reminders|tasks|to-?dos))\b/i;
 
+/** Bulk requests ("mark all tasks done", "everything"): the advanced model, even for the user's own tasks. */
+const BULK = /\b(all|everything|every)\b/i;
+
 /** Verbs that start a second request after "and" ("remind me at 9 and cancel the board meeting"). */
 const SECOND_REQUEST =
   /\b(and|then|also|plus)\s+(please\s+)?(then\s+)?(cancel|move|delete|remove|clear|decline|accept|push|shift|book|pay|send|email|text|tell|ask|invite|reply|write|draft|schedule|reschedule|call|add|remind|set|snooze|mark|book|plan|find|check|share|forward)\b/i;
@@ -42,6 +45,7 @@ export function routeRequest(text: string): Route {
   if (t.length > 160) return "advanced";
   // Several requests in one, or several questions.
   if ((t.match(/\?/g) ?? []).length > 1 || SECOND_REQUEST.test(t) || /\b(and then|after that)\b/i.test(t)) return "advanced";
+  if (BULK.test(t)) return "advanced";
   if (OWN_ORGANISER.test(t)) return "fast";
   if (ADVANCED_WORDS.test(t)) return "advanced";
   if (SIMPLE_WORDS.test(t)) return "fast";

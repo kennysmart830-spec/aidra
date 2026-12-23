@@ -56,6 +56,10 @@ describe("smart routing", () => {
       "Schedule a call with Ada",
       "Add an event on Friday",
       "Am I busy at 3?",
+      "Get rid of tomorrow's meetings",
+      "Any calls today?",
+      "My events this week",
+      "Appointments on Friday",
     ])
       expect(routeRequest(t), t).toBe("advanced");
   });
@@ -65,6 +69,11 @@ describe("smart routing", () => {
     expect(routeRequest("Fix it")).toBe("advanced");
     expect(routeRequest("Tunde")).toBe("advanced");
     expect(routeRequest("Something about the thing we discussed with the people from the other office last week")).toBe("advanced");
+  });
+
+  it("sends bulk requests to the advanced model, even for the user's own tasks", () => {
+    for (const t of ["Mark all tasks done", "Mark everything done", "Snooze every reminder", "List all my tasks"]) expect(routeRequest(t), t).toBe("advanced");
+    expect(routeRequest("Mark the report done")).toBe("fast");
   });
 
   it("keeps a reminder fast even when its words sound big, unless a second request follows", () => {
