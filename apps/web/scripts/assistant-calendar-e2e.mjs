@@ -59,7 +59,7 @@ check("Aidra lists tomorrow's events with their ids", reply.includes('"id":"gym"
 const calls = await (await fetch(fakeAi + "/__log")).json();
 check(
   "the calendar tools are offered to Claude, with reminders and tasks (no mail tools without Gmail)",
-  calls[0]?.tools?.join(",") === "list_events,create_event,move_event,cancel_event,create_reminder,list_reminders,snooze_reminder,complete_reminder,add_task,list_tasks,complete_task",
+  calls[0]?.tools?.join(",") === "list_events,create_event,move_event,cancel_event,create_reminder,list_reminders,snooze_reminder,complete_reminder,add_task,list_tasks,complete_task,search_decisions,time_audit",
   JSON.stringify(calls[0]?.tools),
 );
 
@@ -126,7 +126,7 @@ const claudeCalls = loop.filter((c) => c.service === "claude");
 check(
   "after 6 tool rounds Aidra answers, keeping the same tools",
   claudeCalls.length === 7 &&
-    claudeCalls.every((c) => c.tools?.length === 11) &&
+    claudeCalls.every((c) => c.tools?.length === 13) &&
     claudeCalls.slice(0, 6).every((c) => c.toolChoice === "auto") &&
     claudeCalls[6].toolChoice === "none" &&
     reply.startsWith("Tool said:"),

@@ -194,7 +194,8 @@ The first version people use every day: calendar, inbox, reminders, calls and a 
 - [ ] **Built** · Promises you made in your sent mail (last 7 days) become suggested tasks, one "Needs you" card each ("Add a task: Send the deck to Ada by Friday 25 December?"), quoting your own words; due days worked out from when you sent it ("Friday" = the Friday after); no date when unclear; others' promises and quoted replies ignored; each email read by Claude Haiku once; approving adds the task. Needs Gmail access to run
 - [ ] **Built** · "Find promises in sent mail" on the Inbox screen; each promise waits in Needs you to become a task
 - [ ] Reminders to chosen people by email ("remind Ada and Femi, not the whole team")
-- [ ] Close-the-loop guarantee: everything you promised, and everything owed to you, tracked until done; Aidra drafts the chase (idea 1)
+- [ ] **Built** · Close the loop, on request ("what am I waiting on?", "what do I owe people?"): promises you made in email (with due days) and threads where you're waiting on someone (who, how long, time to chase); Aidra offers to draft the chase (idea 1)
+- [ ] Close the loop by itself: chase reminders without being asked, and sending the chase (needs email sending)
 
 **Done when:** nothing you promised slips through for two weeks of real use.
 
@@ -217,7 +218,7 @@ The first version people use every day: calendar, inbox, reminders, calls and a 
 - [ ] Pre-meeting brief 10 minutes before each meeting (idea 2)
 - [ ] "While you were away" 2-minute spoken catch-up (idea 3)
 - [ ] Walk-and-talk: a hands-free voice conversation (idea 8)
-- [ ] Weekly time audit: where your week went, one change to win back time (idea 18)
+- [ ] **Built** · Weekly time audit, on request ("where did my week go?"): meeting and focus hours, meetings with others, back-to-back meetings, the busiest day, meetings outside 09:00–18:00; three findings and one change (idea 18)
 
 **Done when:** the brief tells you everything you need in under two minutes.
 
@@ -228,7 +229,8 @@ The first version people use every day: calendar, inbox, reminders, calls and a 
 - [ ] **Built** · "Needs you" stack for approvals on Today (web and phone)
 - [ ] **Built** · Activity page: everything Aidra did, and what you approved or declined in Needs you
 - [ ] Undo on the Activity page for 24 hours (idea 5)
-- [ ] Decision log: every yes and no with its reason, searchable (idea 9)
+- [ ] **Built** · Decision search, on request ("why did we decline the Lagos offer?"): what you approved, declined or let expire, and what Aidra did, best match first (idea 9)
+- [ ] Decision reasons: Aidra asks "why?" in one tap when you decide, so the search can answer it
 - [ ] Face ID or PIN for sensitive actions
 - [ ] "What I know about you" page you can read and edit
 

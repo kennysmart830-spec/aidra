@@ -88,7 +88,37 @@ export const MAIL_TOOLS: readonly ToolDefinition[] = [
   },
 ];
 
-const TOOL_NAMES = new Set([...REMINDER_TOOLS, ...TASK_TOOLS, ...MAIL_TOOLS].map((t) => t.name));
+/** Close the loop (idea 1): needs Gmail. */
+export const LOOP_TOOLS: readonly ToolDefinition[] = [
+  {
+    name: "open_loops",
+    description:
+      "Everything still open between the user and other people: promises the user made (tasks from their email, with due days) and things others owe the user (threads where the user wrote last and is waiting, how many days, and whether it's time to chase). Use it for \"what am I waiting on?\" or \"what do I owe people?\". Offer to draft a polite chase in the user's voice for anything overdue; you can't send it yet.",
+    input_schema: { type: "object", properties: {} },
+  },
+];
+
+/** Decision search (idea 9). */
+export const DECISION_TOOLS: readonly ToolDefinition[] = [
+  {
+    name: "search_decisions",
+    description:
+      "Searches what the user approved or declined in Needs you, and what Aidra did, by words (\"the Lagos offer\", \"board meeting\"). Returns the best matches with the date and outcome. Say plainly if nothing matches; don't guess a reason that isn't recorded.",
+    input_schema: { type: "object", properties: { query: { type: "string", description: "The words to look for." } }, required: ["query"] },
+  },
+];
+
+/** Weekly time audit (idea 18): needs the calendar. */
+export const AUDIT_TOOLS: readonly ToolDefinition[] = [
+  {
+    name: "time_audit",
+    description:
+      "Where the user's last 7 days went, from the calendar: meeting hours and count, focus hours, meetings with other people, back-to-back meetings, the busiest day, and meeting hours outside 09:00-18:00 on weekdays. Give 3 plain findings and one change that would win back time.",
+    input_schema: { type: "object", properties: {} },
+  },
+];
+
+const TOOL_NAMES = new Set([...REMINDER_TOOLS, ...TASK_TOOLS, ...MAIL_TOOLS, ...LOOP_TOOLS, ...DECISION_TOOLS, ...AUDIT_TOOLS].map((t) => t.name));
 export const isAssistantTool = (name: string) => TOOL_NAMES.has(name);
 
 export type ToolCheck<T> = ({ ok: true } & T) | { ok: false; error: string };

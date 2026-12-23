@@ -1,6 +1,9 @@
 import "server-only";
 import {
+  AUDIT_TOOLS,
   CALENDAR_TOOLS,
+  DECISION_TOOLS,
+  LOOP_TOOLS,
   MAIL_TOOLS,
   REMINDER_TOOLS,
   TASK_TOOLS,
@@ -632,6 +635,9 @@ export async function* streamReply(req: ReplyRequest): AsyncGenerator<string> {
       ...REMINDER_TOOLS,
       ...TASK_TOOLS,
       ...(privateData && mail ? MAIL_TOOLS : []),
+      ...(privateData && mail ? LOOP_TOOLS : []),
+      ...(privateData ? DECISION_TOOLS : []),
+      ...(privateData && calendar ? AUDIT_TOOLS : []),
     ] as readonly Anthropic.Tool[];
     return {
       definitions,

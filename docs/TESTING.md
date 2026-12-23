@@ -201,3 +201,14 @@ node scripts/chatbot-e2e.mjs
 Start the app fresh for each run: a model that failed rests for a minute, so a second run straight after starts on
 the next one. The fake AI only calls a tool it was offered, as a real model does, and answers the background jobs
 (mail sorting, summaries, promises) on every endpoint, so these tests also cover Gemini and OpenRouter doing them.
+
+## Open loops, decision search and time audit
+
+Checks open loops (promises from email, not the user's own tasks; threads waiting on someone, naming them and saying
+when to chase), decision search (best match first, plain answers when nothing matches or the query is bad) and the
+weekly time audit from last week's calendar, and that a brain that may train on data is offered none of the three.
+Same set-up as the pre-meeting brief test; start the app fresh for each run.
+
+```bash
+node scripts/insights-e2e.mjs
+```
