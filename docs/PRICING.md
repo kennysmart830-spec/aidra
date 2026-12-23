@@ -63,9 +63,11 @@ estimates. Check each provider's current price before launch and rerun the scrip
   targets, not guarantees.** How it must work: before a request starts, Aidra reserves an estimated cost for it
   (a request's ceiling, about $0.10) against the month's budget; when it finishes, the reservation is replaced by
   the real recorded cost. A request starts only if the reservation fits. Requests running at the same time (two
-  devices) each hold their own reservation, so together they can't pass the budget. A request that reaches its
-  reservation mid-way takes no further tool steps and answers with what it has, so no single request can run past
-  what it reserved. Tested with requests at once.
+  devices) each hold their own reservation, so together they can't pass the budget. The final answer costs money
+  too, so a request stops taking tool steps once its cost so far reaches its reservation **minus room for one
+  answer round** (the input so far plus a capped answer, at most 1,000 output tokens), then answers with what it
+  has. So every request finishes inside what it reserved, last round included. Tested with requests at once, and
+  with a request whose tool steps would run past its reservation (its recorded cost must stay at or below it).
 - A usage meter on the You page ("62% used; resets 1 February").
 - Cost per user is already recorded (`ai_usage`), and users near their plan's cost limit are flagged.
 - Smart routing: the fast model for simple requests (set a reminder, what's next), the advanced model for
