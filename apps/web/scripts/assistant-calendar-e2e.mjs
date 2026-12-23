@@ -101,7 +101,9 @@ check("a time in the past is refused", reply.includes("already passed"), reply.s
 
 // 7. A private cancellation happens at once
 reply = await say(token, tool("cancel_event", { event_id: "gym" }));
-check("a private event is cancelled at once", reply.includes("Cancelled Gym") && (await google("/calendars/primary/events/gym")).status === 404, reply.slice(0, 160));
+// Google keeps a cancelled event with status "cancelled" (so it can be restored); the fake does the same.
+const gymAfter = await google("/calendars/primary/events/gym");
+check("a private event is cancelled at once", reply.includes("Cancelled Gym") && gymAfter.ok && (await gymAfter.json()).status === "cancelled", reply.slice(0, 160));
 
 // 8. Every change is in the activity log for Undo later (checked through the sync log)
 const sync = await (await me("/api/sync?after=0")).json();

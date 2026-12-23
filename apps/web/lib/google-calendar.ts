@@ -173,6 +173,16 @@ export async function moveEvent(userId: string, eventId: string, start: Date, en
   return fromGoogle(body);
 }
 
+/** Restores a cancelled event on the same id (Google keeps it), so its guests and their replies stay. */
+export async function restoreEvent(userId: string, eventId: string, notify: boolean): Promise<CalEvent> {
+  const body = await google<GoogleEvent>(
+    userId,
+    `/calendars/primary/events/${encodeURIComponent(eventId)}?sendUpdates=${notify ? "all" : "none"}`,
+    { method: "PATCH", body: JSON.stringify({ status: "confirmed" }) },
+  );
+  return fromGoogle(body);
+}
+
 export async function cancelEvent(userId: string, eventId: string, notify: boolean): Promise<void> {
   await google<void>(userId, `/calendars/primary/events/${encodeURIComponent(eventId)}?sendUpdates=${notify ? "all" : "none"}`, {
     method: "DELETE",

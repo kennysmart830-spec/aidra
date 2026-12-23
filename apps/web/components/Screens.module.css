@@ -239,3 +239,21 @@
     padding: 16px;
   }
 }
+
+/* An in-page confirm step ("Undoing this sends an update to …"), in the Needs you colours. */
+.confirm {
+  width: 100%;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--needs-bg);
+  border: 1px solid var(--needs-border);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.confirmText {
+  margin: 0;
+  font-size: 14px;
+  color: var(--ink);
+}

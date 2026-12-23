@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Activity with Undo</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500&amp;family=Inter:wght@400;500;600&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#1E5B4A}a:hover{color:#15433A}
+</style>
+</helmet>
+<div style="width: 1980px; height: 1120px; box-sizing: border-box; padding: 64px; background: #F6F4EF; color: #15171C; font-family: Inter, system-ui, sans-serif; display: flex; flex-direction: column; gap: 32px">
+  <div style="display: flex; flex-direction: column; gap: 8px">
+    <h1 style="margin: 0; font-family: Fraunces, Georgia, serif; font-weight: 500; font-size: 40px">Activity with Undo (idea 5), for your approval</h1>
+    <p style="margin: 0; font-size: 17px; color: #3D4148; max-width: 1400px">Each change Aidra made has an Undo button for 24 hours, with the time it ends. When undoing would update other people (a meeting with guests), a card in the Needs you colours asks first: "Undo it" or "Keep it". If the item has changed since, Aidra leaves it alone and says so.</p>
+  </div>
+  <div style="display: flex; gap: 48px; align-items: flex-start">
+    <figure style="margin: 0; display: flex; flex-direction: column; gap: 12px; width: 390px">
+      <img src="/_blob/3d29e435192ae3f25011ce30c7024bea" alt="Phone: Undo with its end time" style="width: 390px; height: 664px; border-radius: 28px; border: 1px solid #E3DED3; display: block; object-fit: cover">
+      <figcaption style="font-size: 15px; font-weight: 600; color: #15171C">Phone: Undo with its end time</figcaption>
+    </figure>
+    <figure style="margin: 0; display: flex; flex-direction: column; gap: 12px; width: 390px">
+      <img src="/_blob/5067dc36c0011d5f7e7fe32407e4cc9d" alt="Phone: asking first, when guests would be updated" style="width: 390px; height: 664px; border-radius: 28px; border: 1px solid #E3DED3; display: block; object-fit: cover">
+      <figcaption style="font-size: 15px; font-weight: 600; color: #15171C">Phone: asking first, when guests would be updated</figcaption>
+    </figure>
+    <figure style="margin: 0; display: flex; flex-direction: column; gap: 12px; width: 960px">
+      <img src="/_blob/499f45f5751b9d1d9821317a88af3bd9" alt="Desktop, dark" style="width: 960px; height: 600px; border-radius: 16px; border: 1px solid #E3DED3; display: block; object-fit: cover">
+      <figcaption style="font-size: 15px; font-weight: 600; color: #15171C">Desktop, dark</figcaption>
+    </figure>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1980,"height":1120}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>
