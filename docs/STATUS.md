@@ -23,6 +23,7 @@ to tick after looking at it.
 | [#7](https://github.com/kennysmart830-spec/aidra/pull/7) | Undo anything for 24 hours, from Activity | 5 |
 | [#8](https://github.com/kennysmart830-spec/aidra/pull/8) | Smart routing: the fast model for simple requests | (1.7) |
 | [#9](https://github.com/kennysmart830-spec/aidra/pull/9) | Pricing doc: how the AI budget must be enforced | (1.7) |
+| [#13](https://github.com/kennysmart830-spec/aidra/pull/13) | Prices that keep at least $5 per user at full use, per region and payment channel | (pricing) |
 | [#10](https://github.com/kennysmart830-spec/aidra/pull/10) | Pre-meeting brief and "while you were away" catch-up, on request | 2, 3 |
 | [#11](https://github.com/kennysmart830-spec/aidra/pull/11) | Open loops, decision search, weekly time audit, on request | 1, 9, 18 |
 
@@ -42,11 +43,12 @@ Each goes live once Duet says it's clean (the owner's standing instruction).
 | What | Why it needs you |
 | --- | --- |
 | Gemini and OpenRouter keys in Vercel (steps in NOTES.md) | Keys are yours; never pasted into a chat. Until then the chatbot gives demo replies. |
-| Choose: card on the Vercel AI Gateway (recommended), Gemini with billing, or free keys only | It costs money or changes the privacy promise. A Verve card is unlikely to work; a dollar Visa or Mastercard will. |
+| Choose: card on the Vercel AI Gateway (recommended), Gemini with billing, or free keys only | It costs money or changes the privacy promise. Vercel's billing help lists Visa, Mastercard, American Express, Discover, JCB and UnionPay, not Verve (checked 23 Dec 2026 on vercel.com/docs, billing); use a dollar Visa or Mastercard. Prepaid and some virtual cards are refused. |
 | The sign-up promise "Aidra never trains AI on your data" | With only free keys, chat text may train those services. The app now says so plainly when they're connected; the wording decision is yours. |
 | Gmail read access on the Google Cloud consent screen | Only the Google Cloud project owner can add it. Inbox, promises and catch-up mail wait for it. |
 | Expo access token | Phone notifications: reminders, the brief 10 minutes before meetings, catch-up when you return. |
-| Prices and allowances (docs/PRICING.md), and the ₦6,500 Starter plan | Business decisions; the ₦6,500 plan can't make $5 profit. |
+| The new per-region prices (docs/PRICING.md, #13): US Personal stays $24.99 (or as low as $22.99); Executive in the apps at $60.99, just above your $40–$60 range; the ₦6,500 Starter plan | Business decisions; the ₦6,500 plan can't make $5 profit. |
+| The Undo button, its "until" time and the "Undo it / Keep it" card on the Activity screen (#7) | It changes a screen, so it needs your design OK first: see the "For approval: Activity with Undo" board on the canvas. Undo stays out of the live app until then. |
 | Ideas 13–20 | Your approval. |
 | New screens: Phase 2 "Aidra for companies", the You/memory page, set-up, trust dial and autonomy settings, the usage meter | The rule is "design on the canvas first, you approve, then build". The built screens are on the canvas ("Built screens" board) for your look. |
 | Apple ($99/yr) and Google Play ($25) accounts, domain, email sender, voice and phone providers | They cost money. |
