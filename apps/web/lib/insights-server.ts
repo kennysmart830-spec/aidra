@@ -1,5 +1,5 @@
 import "server-only";
-import { searchDecisions, timeAudit, type DecisionRecord } from "@aidra/core";
+import { DEFAULT_WORKING_HOURS, searchDecisions, timeAudit, timeSince, type DecisionRecord } from "@aidra/core";
 import { and, desc, eq, ne } from "drizzle-orm";
 import { db, schema } from "./db";
 import { listEvents } from "./google-calendar";
@@ -20,7 +20,7 @@ export async function openLoops(userId: string, now = new Date()) {
     othersOweYou: waiting.map((t) => ({
       subject: t.subject,
       waitingOn: t.waitingOn ?? "the people you wrote to",
-      since: t.reason,
+      lastMessage: timeSince(new Date(t.lastAt), now),
       timeToChase: Boolean(t.chaseDue),
       threadId: t.id,
     })),
@@ -63,5 +63,6 @@ export async function findDecisions(userId: string, query: unknown) {
 /** The last 7 days from the calendar. */
 export async function weekAudit(userId: string, timeZone: string, now = new Date()) {
   const events = await listEvents(userId, { start: new Date(now.getTime() - 8 * 86_400_000), end: now });
-  return timeAudit(events, now, timeZone);
+  // Settings have no working hours yet (only wake and sleep times), so the usual 09:00 to 18:00.
+  return timeAudit(events, now, timeZone, DEFAULT_WORKING_HOURS);
 }

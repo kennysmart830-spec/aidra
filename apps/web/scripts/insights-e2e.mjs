@@ -56,6 +56,7 @@ let reply = await say("What am I waiting on? TOOL open_loops {}");
 let r = result(reply);
 check("open loops: promises the user made from email (not their own tasks)", r?.youPromised?.length === 1 && r.youPromised[0].title === "Send Ada the deck" && r.youPromised[0].overdue === true, JSON.stringify(r?.youPromised));
 check("…and threads where someone owes the user, naming them (not the user), with chase time", r?.othersOweYou?.length === 1 && r.othersOweYou[0].subject === "Proposal" && r.othersOweYou[0].waitingOn === "Sarah" && r.othersOweYou[0].timeToChase === true, JSON.stringify(r?.othersOweYou));
+check("…saying how long since the last message", /^(\d+ (minutes|hours|days) ago|yesterday|1 (minute|hour) ago)$/.test(r?.othersOweYou?.[0]?.lastMessage ?? "") && !("since" in (r?.othersOweYou?.[0] ?? {})), JSON.stringify(r?.othersOweYou));
 
 // 2. Decision search
 sql(`insert into needs_you (user_id, action_kind, title, proposal, status, resolved_at) values
@@ -85,14 +86,19 @@ await fetch(fakeGoogle + "/__seed", {
   body: JSON.stringify({
     events: [
       { id: "w1", summary: "Planning", start: { dateTime: daysAgo(3, 10) }, end: { dateTime: daysAgo(3, 11) }, attendees: [{ email: me, self: true }, { email: "ada@x.com" }] },
-      { id: "w2", summary: "Review", start: { dateTime: daysAgo(3, 11) }, end: { dateTime: daysAgo(3, 12) } },
+      { id: "w2", summary: "Review", start: { dateTime: daysAgo(3, 11) }, end: { dateTime: daysAgo(3, 12) }, attendees: [{ email: me, self: true }, { email: "femi@x.com" }] },
+      // Overlaps the review: the hour counts once.
+      { id: "w2b", summary: "Review (copy)", start: { dateTime: daysAgo(3, 11) }, end: { dateTime: daysAgo(3, 12) }, attendees: [{ email: "tunde@x.com" }] },
+      // Nobody else: a solo block, not a meeting.
+      { id: "w4", summary: "Gym", start: { dateTime: daysAgo(4, 7) }, end: { dateTime: daysAgo(4, 8) } },
       { id: "w3", summary: "Focus time", start: { dateTime: daysAgo(2, 13) }, end: { dateTime: daysAgo(2, 15) }, extendedProperties: { private: { aidra: "focus" } } },
     ],
   }),
 });
 reply = await say("Where did my week go? TOOL time_audit {}");
 r = result(reply);
-check("the time audit adds up the week", r?.meetingHours >= 2 && r?.focusHours >= 2 && r?.backToBack >= 1 && r?.days?.length === 7, JSON.stringify(r));
+check("the time audit adds up the week", r?.meetingHours === 2 && r?.focusHours === 2 && r?.backToBack >= 1 && r?.days?.length === 7, JSON.stringify(r));
+check("…overlapping meetings count once, and a solo block isn't a meeting", r?.meetingCount === 3 && r?.soloBlocks === 1 && r?.soloHours === 1 && r?.workingHours === "09:00–18:00", JSON.stringify(r));
 
 // 4. A brain that may train on data gets none of these three
 await mode({ claude: "down", backup: "down", openrouter: "ok" });
