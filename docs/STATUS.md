@@ -1,6 +1,6 @@
 # Aidra: where things stand (23 December 2026)
 
-Live: https://aidra-one.vercel.app (main at `7fc5814`, pull request #6). Everything below marked "built" passed its
+Live: https://aidra-one.vercel.app (main at `0381182`: pull requests #6, #8, #9, #10, #11, #12 and #13). Everything below marked "built" passed its
 tests and Claude Duet's review rounds; the checklist (`docs/CHECKLIST.md`) tags each item **Built** for the owner
 to tick after looking at it.
 
@@ -15,19 +15,19 @@ to tick after looking at it.
   thread summaries, promises from sent mail.
 - Inbox (Connect Gmail, four groups, Sum up, Find promises), Tasks and reminders, Activity.
 - Light and dark mode; the You page (settings, devices, download or delete your data).
+- Smart routing (#8): the fast model only for the user's own reminders and tasks, with only those tools; anything
+  else, or anything it can't do, goes to the advanced model.
+- Pre-meeting brief and "while you were away" catch-up, on request in chat (#10). Anything made from mail or the
+  calendar never reaches an AI service that may train (only a count).
+- Open loops, decision search and the weekly time audit, on request in chat (#11).
+- Docs: how the AI budget must be enforced (#9), and prices that keep at least $5 per user at full use on every
+  payment channel (#13, `scripts/pricing.py`).
 
-## Built, waiting for Claude Duet's review (pull requests, not merged)
+## Built, waiting for the owner (not merged)
 
-| PR | What | Idea |
+| PR | What | Waiting for |
 | --- | --- | --- |
-| [#7](https://github.com/kennysmart830-spec/aidra/pull/7) | Undo anything for 24 hours, from Activity | 5 |
-| [#8](https://github.com/kennysmart830-spec/aidra/pull/8) | Smart routing: the fast model for simple requests | (1.7) |
-| [#9](https://github.com/kennysmart830-spec/aidra/pull/9) | Pricing doc: how the AI budget must be enforced | (1.7) |
-| [#13](https://github.com/kennysmart830-spec/aidra/pull/13) | Prices that keep at least $5 per user at full use, per region and payment channel | (pricing) |
-| [#10](https://github.com/kennysmart830-spec/aidra/pull/10) | Pre-meeting brief and "while you were away" catch-up, on request | 2, 3 |
-| [#11](https://github.com/kennysmart830-spec/aidra/pull/11) | Open loops, decision search, weekly time audit, on request | 1, 9, 18 |
-
-Each goes live once Duet says it's clean (the owner's standing instruction).
+| [#7](https://github.com/kennysmart830-spec/aidra/pull/7) | Undo anything for 24 hours, from Activity (idea 5). Reviewed clean by Duet. | Your OK on the "For approval: Activity with Undo" design board |
 
 ## Next, buildable without the owner
 

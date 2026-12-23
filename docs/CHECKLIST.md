@@ -195,7 +195,7 @@ The first version people use every day: calendar, inbox, reminders, calls and a 
 - [ ] **Built** · Promises you made in your sent mail (last 7 days) become suggested tasks, one "Needs you" card each ("Add a task: Send the deck to Ada by Friday 25 December?"), quoting your own words; due days worked out from when you sent it ("Friday" = the Friday after); no date when unclear; others' promises and quoted replies ignored; each email read by Claude Haiku once; approving adds the task. Needs Gmail access to run
 - [ ] **Built** · "Find promises in sent mail" on the Inbox screen; each promise waits in Needs you to become a task
 - [ ] Reminders to chosen people by email ("remind Ada and Femi, not the whole team")
-- [ ] **Built** · Close the loop, on request ("what am I waiting on?", "what do I owe people?"): promises you made in email (with due days) and threads where you're waiting on someone (who, how long, time to chase); Aidra offers to draft the chase (idea 1)
+- [ ] **Built** · Close the loop, on request ("what am I waiting on?", "what do I owe people?"): promises you made in email (with due days) and threads where you're waiting on someone (who, how long since their last message, time to chase); Aidra offers to draft the chase (idea 1)
 - [ ] Close the loop by itself: chase reminders without being asked, and sending the chase (needs email sending)
 
 **Done when:** nothing you promised slips through for two weeks of real use.
@@ -218,10 +218,10 @@ The first version people use every day: calendar, inbox, reminders, calls and a 
 - [ ] Evening wrap-up: done, waiting on others, moved to tomorrow
 - [ ] **Built** · Pre-meeting brief on request ("prepare me for my next meeting"): the meeting, who is coming, recent emails with each of them, your open tasks and Needs you cards that mention them; only AI services that don't train on data see it (idea 2)
 - [ ] Pre-meeting brief sent by itself 10 minutes before each meeting (needs phone notifications: your Expo access token)
-- [ ] **Built** · "While you were away" catch-up on request ("catch me up", 1 hour to a week): new mail by group, what Aidra did, reminders that went off, Needs you, overdue tasks; free AI services get only your reminders and tasks (idea 3)
+- [ ] **Built** · "While you were away" catch-up on request ("catch me up", 1 hour to a week): new mail by group, what Aidra did, reminders that went off, Needs you, overdue tasks; AI services that may train get none of your mail or calendar, and nothing made from them, only a count (idea 3)
 - [ ] Catch-up offered by itself when you come back, and read aloud in Aidra's voice
 - [ ] Walk-and-talk: a hands-free voice conversation (idea 8)
-- [ ] **Built** · Weekly time audit, on request ("where did my week go?"): meeting and focus hours, meetings with others, back-to-back meetings, the busiest day, meetings outside 09:00–18:00; three findings and one change (idea 18)
+- [ ] **Built** · Weekly time audit, on request ("where did my week go?"): meeting hours (overlaps counted once), focus hours, solo blocks, back-to-back meetings, the busiest day, meeting time outside working hours (09:00–18:00 until Settings has working hours); three findings and one change (idea 18)
 
 **Done when:** the brief tells you everything you need in under two minutes.
 

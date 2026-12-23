@@ -2,7 +2,24 @@
 
 Read this first. Update it at the end of every session (see "Handoff rule" in `CLAUDE.md`).
 
-## Latest: ideas in pull requests (23 December 2026, morning)
+## Latest: six reviewed pieces live (23 December 2026, morning; branch main)
+
+- **Done:** Claude Duet reviewed every piece until clean; merged #9, #13, #8, #10, #11 and #12 into main (`0381182`,
+  the same tree as the merge rehearsal that passed every test); applied migration 0008 (`reminders.from_private`,
+  add-only) to the live Neon database, recorded in `drizzle.__drizzle_migrations`; deployed to Vercel.
+- **Held:** #7 (Undo) is clean but waits for the owner's design OK (canvas board "For approval: Activity with Undo").
+  Before merging it, rebase on main: it touches `activity-server.ts` and `assistant-tools-server.ts`, which #10 and
+  #11 changed.
+- **Next step:** AI budget enforcement (checklist 1.7), on a new branch, per PRICING.md "How we keep it true":
+  reserve each request's ceiling, settle after, stop tool steps at the reservation minus one capped answer round;
+  test with two requests at once and with a request that would run past its reservation.
+- **Untested or open:** the live chatbot still gives demo replies until the owner adds keys (NOTES below, "Keys");
+  working hours aren't in Settings yet (the time audit uses 09:00-18:00); activity rows logged before #10 carry no
+  private mark.
+- **Commands:** `pnpm typecheck && pnpm test && pnpm --filter @aidra/web build`; end-to-end suites in
+  `docs/TESTING.md` (start the fakes and the app fresh for each).
+
+## Earlier: ideas in pull requests (23 December 2026, morning)
 
 - **Live:** main `7fc5814` (PR #6, "make Aidra usable"), merged after Duet's clean review with the owner's standing
   word; Vercel deploy READY, no runtime errors. Pricing reworked around a monthly AI budget (Duet checked the
