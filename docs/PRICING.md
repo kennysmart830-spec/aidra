@@ -13,7 +13,8 @@ approximate list prices for December 2026; check them every quarter and rerun.
 AI cost per request varies a lot: a quick "remind me at 9" costs a fraction of a cent, while a long chat with
 several tool steps can cost 8–10 cents. A request count alone can't guarantee profit, so each plan has a
 **monthly AI budget** (in dollars, inside the app). Every request's real cost is already recorded (`ai_usage`).
-A new request starts only if at least $0.10 of the budget is left, so a plan's AI cost can never pass its budget.
+Each request reserves its ceiling (about $0.10) before it starts and settles to its real cost when it ends,
+so a plan's AI cost can never pass its budget, even with several devices at once (to build: checklist 1.7).
 Background work (mail sorting, summaries, briefs, team follow-ups) comes out of the same budget.
 
 Users never see dollars. They see a usage meter ("62% used; resets 1 February") and the estimate shown below
@@ -58,7 +59,15 @@ estimates. Check each provider's current price before launch and rerun the scrip
 
 ## How we keep it true
 
-- The AI budget is enforced in the code from each request's recorded cost (to build: checklist 1.7).
+- The AI budget is enforced in the code (to build: checklist 1.7). **Until it is, the profit figures above are
+  targets, not guarantees.** How it must work: before a request starts, Aidra reserves an estimated cost for it
+  (a request's ceiling, about $0.10) against the month's budget; when it finishes, the reservation is replaced by
+  the real recorded cost. A request starts only if the reservation fits. Requests running at the same time (two
+  devices) each hold their own reservation, so together they can't pass the budget. The final answer costs money
+  too, so a request stops taking tool steps once its cost so far reaches its reservation **minus room for one
+  answer round** (the input so far plus a capped answer, at most 1,000 output tokens), then answers with what it
+  has. So every request finishes inside what it reserved, last round included. Tested with requests at once, and
+  with a request whose tool steps would run past its reservation (its recorded cost must stay at or below it).
 - A usage meter on the You page ("62% used; resets 1 February").
 - Cost per user is already recorded (`ai_usage`), and users near their plan's cost limit are flagged.
 - Smart routing: the fast model for simple requests (set a reminder, what's next), the advanced model for
