@@ -183,6 +183,8 @@ export async function execute(
       start: before.start.toISOString(),
       end: before.end.toISOString(),
       location: before.location,
+      // Guests come back too, so Undo restores the meeting as it was (they get the invitation again).
+      ...(before.attendees?.some((a) => !a.self) ? { attendees: before.attendees.filter((a) => !a.self).map((a) => a.email) } : {}),
       ...(before.focus ? { focus: true } : {}),
     },
   });

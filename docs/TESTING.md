@@ -201,3 +201,15 @@ node scripts/chatbot-e2e.mjs
 Start the app fresh for each run: a model that failed rests for a minute, so a second run straight after starts on
 the next one. The fake AI only calls a tool it was offered, as a real model does, and answers the background jobs
 (mail sorting, summaries, promises) on every endpoint, so these tests also cover Gemini and OpenRouter doing them.
+
+## Undo for 24 hours
+
+Checks that every change Aidra makes (reminders, tasks, snoozes, calendar) can be undone from Activity for 24
+hours, exactly once (also with two taps at once), never after 24 hours, and never by another user; and that undoing
+a calendar change notifies nobody when the original didn't. Same set-up as the chatbot test, plus the fake Google
+Calendar (`scripts/fake-google-calendar.mjs 4455`, `AIDRA_TEST_GOOGLE_API` and `AIDRA_TEST_GOOGLE_TOKEN`) and the
+calendar test user (cal-test-token). The database comes from `DATABASE_URL`.
+
+```bash
+node scripts/undo-e2e.mjs
+```

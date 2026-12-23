@@ -156,7 +156,7 @@ The first version people use every day: calendar, inbox, reminders, calls and a 
 - [ ] **Built** · Protected focus blocks (first version): ask Aidra for focus time and it adds a private block marked "Protected by Aidra" on Today; when something clashes with it, Aidra proposes moving the other event
 - [ ] Focus hours setting: Aidra keeps a set number of focus hours each week by itself (needs a design on the canvas first)
 - [ ] **Built** · Phone: real calendar on the Today tab when signed in (same lines as the web, Join button for video calls, pull down to refresh, updates when another device changes the calendar); real "Needs you" cards you can approve; "Connect Google Calendar" card if not connected. Signed out, it shows the sample day
-- [ ] Undo button in the Activity page, for 24 hours after each action (idea 5)
+- [ ] **Built** · Undo button in the Activity page, for 24 hours after each action (idea 5)
 - [ ] Energy-aware calendar: learns your best hours and keeps meetings out of them (idea 6)
 
 **Done when:** you run a full week of your real calendar through Aidra without opening Google Calendar.
@@ -227,7 +227,7 @@ The first version people use every day: calendar, inbox, reminders, calls and a 
 - [ ] Trust dial per person and per action; Aidra suggests raising it after 10 correct approvals (idea 4)
 - [ ] **Built** · "Needs you" stack for approvals on Today (web and phone)
 - [ ] **Built** · Activity page: everything Aidra did, and what you approved or declined in Needs you
-- [ ] Undo on the Activity page for 24 hours (idea 5)
+- [ ] **Built** · Undo on the Activity page for 24 hours (idea 5): reminders, tasks, snoozes and calendar changes; once only; asks first when it reaches other people; ends after 24 hours
 - [ ] Decision log: every yes and no with its reason, searchable (idea 9)
 - [ ] Face ID or PIN for sensitive actions
 - [ ] "What I know about you" page you can read and edit

@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
+import { UndoButton } from "@/components/UndoButton";
 import { listActivity } from "@/lib/activity-server";
 import { getProfile } from "@/lib/profile";
 import { currentSession } from "@/lib/session";
@@ -20,7 +21,7 @@ export default async function ActivityPage() {
         <h2 id="activity-heading" className={styles.heading}>
           Everything Aidra did for you
         </h2>
-        <p className={styles.lead}>Every change Aidra made, and every request you answered in Needs you, newest first.</p>
+        <p className={styles.lead}>Every change Aidra made, and every request you answered in Needs you, newest first. You can undo any change for 24 hours.</p>
         {items.length === 0 ? (
           <p className={styles.empty}>Nothing yet. Ask Aidra to set a reminder, add a task or move a meeting, and it shows up here.</p>
         ) : (
@@ -31,8 +32,10 @@ export default async function ActivityPage() {
                   <span className={styles.rowTitle}>{a.summary}</span>
                   <span className={styles.rowMeta}>
                     {LABEL[a.kind]} · {a.when}
+                    {a.undone ? " · Undone" : ""}
                   </span>
                 </div>
+                {a.undoUntil ? <UndoButton actionId={a.id} summary={a.summary} until={a.undoUntil} notifiesOthers={Boolean(a.undoNotifiesOthers)} /> : null}
               </li>
             ))}
           </ul>

@@ -25,8 +25,13 @@ const google = (path, init = {}) =>
 
 // Today's date in London, and a time on it.
 const date = new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
-const offsetHours = Number(new Intl.DateTimeFormat("en-GB", { timeZone: tz, hour: "numeric", hourCycle: "h23" }).format(new Date(`${date}T12:00:00Z`))) - 12;
-const at = (h, m) => new Date(Date.UTC(...date.split("-").map((v, i) => (i === 1 ? Number(v) - 1 : Number(v))), h - offsetHours, m)).toISOString();
+// The zone's offset in minutes (some zones, like India's, are 30 or 45 minutes off the hour).
+const noonThere = new Intl.DateTimeFormat("en-GB", { timeZone: tz, hour: "numeric", minute: "numeric", hourCycle: "h23" })
+  .format(new Date(`${date}T12:00:00Z`))
+  .split(":")
+  .map(Number);
+const offsetMinutes = noonThere[0] * 60 + noonThere[1] - 12 * 60;
+const at = (h, m) => new Date(Date.UTC(...date.split("-").map((v, i) => (i === 1 ? Number(v) - 1 : Number(v))), h, m - offsetMinutes)).toISOString();
 const londonHourNow = Number(new Intl.DateTimeFormat("en-GB", { timeZone: tz, hour: "numeric", hourCycle: "h23" }).format(new Date()));
 
 for (let i = 0; i < 40; i++) {
