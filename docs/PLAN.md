@@ -68,17 +68,18 @@ Clear monthly allowances, priced so every paid user leaves at least $5 profit ev
 Each plan has a monthly AI budget, enforced from each request's recorded cost and shown as a usage meter with an
 estimate in requests, so the AI cost can never pass it.
 
-Prices are the lowest that keep at least $5 profit per user at full use after AI cost, VAT and the worst payment
-fee on each channel (web is cheaper than the phone apps). Every region and channel: [PRICING.md](PRICING.md).
+Prices keep at least $5 profit per user at full use after AI cost, VAT, the worst payment fee on each channel and
+refunds, with a $0.50 buffer for exchange rates (web is cheaper than the phone apps). Prices the owner decided are
+kept (US Personal $24.99). Every region and channel: [PRICING.md](PRICING.md).
 
 | Plan | US (web / app) | UK (web / app, VAT incl.) | EU (web / app, VAT incl.) | Nigeria (web / app, VAT incl.) | Allowance |
 | --- | --- | --- | --- | --- | --- |
 | Free | $0 | £0 | €0 | ₦0 | about 10–20 AI requests a month, reminders, tasks, one calendar |
-| Personal | $22.99 / $24.99 | £21.99 / £23.99 | €27.99 / €29.99 | ₦36,500 / ₦41,000 | about 700–1,400 requests a month, 60 voice minutes, mail and calendar, briefs |
-| Executive | $53.99 / $59.99 | £51.99 / £56.99 | €65.99 / €71.99 | ₦88,000 / ₦98,500 | about 1,400–2,800 requests, your own voice, phone number, texts, WhatsApp, money guard, travel |
-| Team member | $14.99 / $15.99 a seat | £14.99 / £15.99 | €17.99 / €19.99 | ₦24,000 / ₦27,000 | about 375–750 requests, team inbox, follow-ups |
-| Team lead | $40.99 / $44.99 a seat | £39.99 / £43.99 | €50.99 / €54.99 | ₦67,500 / ₦75,000 | about 1,500–3,000 requests, delegation, end-of-day team report, company view |
-| Nigeria Personal | — | — | — | ₦15,000 / ₦17,000 | about 125–250 requests, 30 voice minutes |
+| Personal | $24.99 / $25.99 | £22.99 / £24.99 | €28.99 / €30.99 | ₦38,000 / ₦42,500 | about 700–1,400 requests a month, 60 voice minutes, mail and calendar, briefs |
+| Executive | $55.99 / $60.99 | £53.99 / £57.99 | €68.99 / €72.99 | ₦90,000 / ₦100,500 | about 1,400–2,800 requests, your own voice, phone number, texts, WhatsApp, money guard, travel |
+| Team member | $15.99 / $16.99 a seat | £15.99 / £16.99 | €19.99 / €20.99 | ₦25,000 / ₦28,000 | about 375–750 requests, team inbox, follow-ups |
+| Team lead | $42.99 / $46.99 a seat | £41.99 / £44.99 | €52.99 / €55.99 | ₦69,000 / ₦77,000 | about 1,500–3,000 requests, delegation, end-of-day team report, company view |
+| Nigeria Personal | — | — | — | ₦16,000 / ₦18,000 | about 125–250 requests, 30 voice minutes |
 | Enterprise | per company, 50+ seats | | | | custom |
 
 ## Budget (approximate)

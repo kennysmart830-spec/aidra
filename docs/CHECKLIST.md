@@ -425,7 +425,7 @@ After the US and UK work well, Aidra goes global.
 
 ### 6.3 Africa, including Nigeria
 
-- [ ] Naira pricing (Nigeria Personal ₦15,000 on the web, ₦17,000 in the apps, is the lowest that keeps $5; see PRICING.md)
+- [ ] Naira pricing (Nigeria Personal ₦16,000 on the web, ₦18,000 in the apps, keeps $5 with a $0.50 buffer; see PRICING.md)
 - [ ] Payments through Paystack or Flutterwave
 - [ ] Bank data through Mono
 - [ ] Nigeria data protection (NDPA) compliance

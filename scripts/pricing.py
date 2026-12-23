@@ -8,21 +8,36 @@ How a month at full use is counted, per plan, region and payment channel:
   fees       = the channel's worst fee (see FEES)
   costs      = the plan's AI budget (enforced in code: checklist 1.7) + voice,
                phone and messaging at full use + hosting
-  profit     = money in - fees - costs, which must be >= $5
+  refunds    = an allowance for refunds and card disputes (REFUNDS)
+  profit     = money in - fees - refunds - costs, which must be >= $5
+
+Prices are picked to keep $5.50 (FLOOR + BUFFER), so a move in an exchange rate
+doesn't drop a price below $5; recheck when any rate moves more than 5%. A price
+the owner has decided (OWNER_PRICES) is kept as long as it keeps $5; the script
+also shows the lowest price that would, and leaves any change to the owner.
 
 Each rate is marked CHECKED (with source and date) or UNCHECKED. Rerun when any
 rate, price or exchange rate changes, and before launch.
 """
 import math
 
-FLOOR = 5.00  # US dollars of profit per user per month, at full use
+FLOOR = 5.00  # US dollars of profit per user per month, at full use: the owner's rule
+BUFFER = 0.50  # prices are picked to keep FLOOR + BUFFER, for exchange-rate moves
+
+# Prices the owner has decided: kept unless they fall below the floor (then flagged, never changed here).
+OWNER_PRICES = {("Personal", "US", "web"): 24.99}  # decided 17 December 2026
+
+# Refunds and card disputes: an allowance of 1% of the price without VAT (Stripe's dispute fee is $15 each;
+# at a 0.5% dispute rate on a $25 plan that is about 0.8%). UNCHECKED estimate; Aidra's own rates replace it.
+REFUNDS = 0.01
 
 # ---- exchange rates: UNCHECKED, update before setting local prices ----
 USD_PER = {"USD": 1.0, "GBP": 1.25, "EUR": 1.05, "NGN": 1 / 1550}
 
 # ---- payment channels: the worst fee on each ----
-# Stripe (web): 2.9% + 30c, + 1.5% international card, + 1% currency conversion.
-#   CHECKED 23 Dec 2026, stripe.com/payments/pricing (US account).
+# Stripe (web): 2.9% + 30c, + 1.5% international card, + 1% currency conversion, + 0.7% Stripe Billing
+#   (subscriptions, on billing volume) + 0.5% Stripe Tax (where registered to collect tax, on the full amount).
+#   CHECKED 23 Dec 2026, stripe.com/pricing and support.stripe.com "Understanding Stripe Tax pricing" (US account).
 # Paystack (Nigeria, web): 3.9% + N100 international cards (no cap); 4.5% American Express.
 #   Local cards are 1.5% + N100, capped at N2,000; the worst case here is Amex.
 #   CHECKED 23 Dec 2026, support.paystack.com "How much does Paystack charge for international transactions".
@@ -33,7 +48,7 @@ USD_PER = {"USD": 1.0, "GBP": 1.25, "EUR": 1.05, "NGN": 1 / 1550}
 #   CHECKED 23 Dec 2026 via Apple's Small Business Program page and RevenueCat.
 # The app stores take their cut from the price without VAT, and pay out net of tax.
 FEES = {
-    "web_stripe": {"pct": 0.029 + 0.015 + 0.01, "fixed_usd": 0.30},
+    "web_stripe": {"pct": 0.029 + 0.015 + 0.01 + 0.007 + 0.005, "fixed_usd": 0.30},
     "paystack": {"pct": 0.045, "fixed_usd": 100 / 1550},
     "google_play": {"pct": 0.15, "fixed_usd": 0.0, "store": True},
     "apple": {"pct": 0.15, "fixed_usd": 0.0, "store": True},
@@ -79,18 +94,18 @@ def profit(price_local, region, channel, cost):
     net_of_vat = gross / (1 + r["vat"])
     f = FEES[channel]
     fee = f["pct"] * (net_of_vat if f.get("store") else gross) + f["fixed_usd"]
-    return net_of_vat - fee - cost
+    return net_of_vat - fee - REFUNDS * net_of_vat - cost
 
 
-def min_price(region, channel, cost):
-    """The lowest local price that still leaves the floor."""
+def min_price(region, channel, cost, floor=FLOOR):
+    """The lowest local price that still leaves `floor`."""
     r = REGIONS[region]
     f = FEES[channel]
     rate = USD_PER[r["currency"]]
     vat = 1 + r["vat"]
     # net = g/vat; fee = pct*(g/vat if store else g) + fixed; need net - fee - cost >= FLOOR
-    keep = (1 - f["pct"]) / vat if f.get("store") else 1 / vat - f["pct"]
-    g = (FLOOR + cost + f["fixed_usd"]) / keep
+    keep = ((1 - f["pct"]) / vat if f.get("store") else 1 / vat - f["pct"]) - REFUNDS / vat
+    g = (floor + cost + f["fixed_usd"]) / keep
     return g / rate
 
 
@@ -102,17 +117,22 @@ def nice(amount, currency):
     return whole + 0.99 if whole + 0.99 >= amount - 1e-9 else whole + 1.99
 
 
-def prices_for(p):
-    """Per region: the lowest friendly web and app prices that keep the floor on every channel of that kind
-    (Apple at its 15% program rate; apple_30 is shown for information)."""
-    cost = plan_cost(p)
+def lowest_for(p, region, kind, floor=FLOOR):
+    """The lowest friendly price that keeps `floor` on every channel of that kind (Apple at its 15% rate)."""
+    r = REGIONS[region]
+    needs = [min_price(region, c, plan_cost(p), floor) for c in r["channels"] if channel_kind(c) == kind]
+    return nice(max(needs), r["currency"])
+
+
+def prices_for(p, name=None):
+    """Per region, web and app: the owner's price where decided, else the lowest friendly price that keeps
+    FLOOR + BUFFER on every channel of that kind (apple_30 is shown for information)."""
     out = {}
     for region in p.get("regions", list(REGIONS)):
-        r = REGIONS[region]
         out[region] = {}
         for kind in ("web", "app"):
-            needs = [min_price(region, c, cost) for c in r["channels"] if channel_kind(c) == kind]
-            out[region][kind] = nice(max(needs), r["currency"])
+            owner = OWNER_PRICES.get((name, region, kind))
+            out[region][kind] = owner if owner is not None else lowest_for(p, region, kind, FLOOR + BUFFER)
     return out
 
 
@@ -135,7 +155,7 @@ def breakdown(price_local, region, channel, cost):
     gross = price_local * USD_PER[r["currency"]]
     net = gross / (1 + r["vat"])
     f = FEES[channel]
-    fee = f["pct"] * (net if f.get("store") else gross) + f["fixed_usd"]
+    fee = f["pct"] * (net if f.get("store") else gross) + f["fixed_usd"] + REFUNDS * net
     return gross, gross - net, fee, net - fee - cost
 
 
@@ -143,16 +163,19 @@ def markdown():
     lines = []
     for name, p in PLANS.items():
         cost = plan_cost(p)
-        prices = prices_for(p)
+        prices = prices_for(p, name)
         lines.append(f"### {name}: costs at full use ${cost:.2f} a month\n")
-        lines.append("| Region | Channel | Price | In US$ | VAT | Worst fee | Costs | Profit at full use |")
+        lines.append("| Region | Channel | Price | In US$ | VAT | Worst fee + refunds | Costs | Profit at full use |")
         lines.append("| --- | --- | --- | --- | --- | --- | --- | --- |")
         for region in p.get("regions", list(REGIONS)):
             cur = REGIONS[region]["currency"]
             for channel in REGIONS[region]["channels"] + (["apple_30"] if "apple" in REGIONS[region]["channels"] else []):
                 price = prices[region][channel_kind(channel)]
                 gross, vat, fee, pr = breakdown(price, region, channel, cost)
-                shown = f"{SYMBOL[cur]}{price:,.0f}" if cur == "NGN" else f"{SYMBOL[cur]}{price:,.2f}"
+                fmt = lambda v: f"{SYMBOL[cur]}{v:,.0f}" if cur == "NGN" else f"{SYMBOL[cur]}{v:,.2f}"
+                shown = fmt(price)
+                if (name, region, channel_kind(channel)) in OWNER_PRICES:
+                    shown += f" (your price; lowest that keeps $5: {fmt(lowest_for(p, region, channel_kind(channel)))})"
                 mark = "" if pr >= FLOOR - 1e-9 else " (below $5)"
                 lines.append(f"| {region} | {CHANNEL_NAMES[channel]} | {shown} | ${gross:.2f} | ${vat:.2f} | ${fee:.2f} | ${cost:.2f} | **${pr:.2f}**{mark} |")
         lines.append("")
@@ -167,7 +190,7 @@ if __name__ == "__main__":
     ok = True
     for name, p in PLANS.items():
         cost = plan_cost(p)
-        prices = prices_for(p)
+        prices = prices_for(p, name)
         print(f"\n{name}: costs at full use ${cost:.2f} a month")
         for region in p.get("regions", list(REGIONS)):
             for channel in REGIONS[region]["channels"] + (["apple_30"] if "apple" in REGIONS[region]["channels"] else []):
